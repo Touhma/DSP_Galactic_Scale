@@ -213,7 +213,7 @@ namespace GalacticScale
             // Warn("Step7");
             if (updateMessage != "")
             {
-                UIMessageBox.Show("Update Information", updateMessage, "Noted!", 0);
+                UIMessageBox.Show("Update Information".Translate(), updateMessage, "Noted!".Translate(), 0);
                 updateMessage = "";
             }
 
