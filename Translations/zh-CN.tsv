@@ -475,7 +475,6 @@ Shield Scaling: Small Planets	护盾缩放：小行星
 Shield Scaling: Large Planets	护盾缩放：大行星
 0=vanilla Higher=Weakens shields on big planets	0=原版；数值越高，大行星上的护盾范围越缩减
 Dev keybinds to refresh theme+shows Dev generator	启用主题刷新快捷键并显示 Dev 调试生成器
-Orbit Eccentricity	轨道偏心率
 Planetary Radius	行星半径
 Planet Radius	行星半径
 How large the planet is. Standard is 200	行星的半径大小（原版标准为 200）
@@ -484,3 +483,10 @@ DarkFog Infested	黑雾盘踞
 Distance Left	剩余距离
 Lands in {0}	预计 {0} 后着陆
 Loading Planets:\s	正在加载行星：
+WARNING - Galactic Scale savegames can be broken by updates. Read the FAQ @ https://centrebra.in/	注意：银河尺度（Galactic Scale）的存档在模组更新后可能出现不兼容，建议定期备份存档。
+If the game fails to load it will timeout in 20s. ESC to abort loading. Read the FAQ @ https://centrebra.in/\r\n	若加载失败将在 20 秒后超时，按 ESC 可中止加载。\r\n
+Calculating planet {0}/{1}...\r\n	正在计算行星 {0}/{1}...\r\n
+Update Information	更新提示
+BACKUP YOUR SAVES. This version has potentially BREAKING CHANGES.\r\nNote: Settings for this mod are in the settings menu. Make sure to change the Generator to get the full Galactic Scale experience.\r\n	请备份您的存档！此版本包含可能不兼容旧存档的改动。\r\n提示：本模组的设置在游戏“设置”菜单中，请切换生成器以体验完整的银河尺度功能。\r\n
+Update Detected. Please do not save over existing saves \r\nuntil you are sure you can load saves saved with this version!\r\nPlease Click GS2 Help and click the link to join our community on discord for preview builds and to help shape the mod going forward	检测到版本更新。在确认当前版本能正常读取存档前，\r\n请勿直接覆盖保存旧存档！\r\n如需了解更多信息或参与测试，欢迎访问 Galactic Scale 社区。
+The latest DSP update has added additional planet themes which are yet to be included in GS2. \r\nI'm working on getting them added to the GS2 themeset, as well as implementing their new subtheme system	\r\n注：戴森球计划最新更新新增了部分行星主题，GS2 正在持续跟进适配。
