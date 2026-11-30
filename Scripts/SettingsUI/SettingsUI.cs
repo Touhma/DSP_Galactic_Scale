@@ -215,6 +215,8 @@ namespace GalacticScale
             var sp = Bundle.LoadAsset<GameObject>("SettingsPanel");
 
             SettingsPanel = GSSettingsPanel.GetComponentInChildren<GSUIPanel>();
+            FixTemplateColors(SettingsPanel?.templates);
+            FixTemplateColors(sp?.GetComponentInChildren<GSUIPanel>(true)?.templates);
             options.AddRange(Config.Options);
 
             // Add UI Elements for Plugins
@@ -373,6 +375,85 @@ namespace GalacticScale
 
             LocalizeUIElement(option);
             if (option.postfix != null) OptionsUIPostfix.AddListener(new UnityAction(option.postfix));
+        }
+
+        private static void FixTemplateColors(GSUITemplates templates)
+        {
+            if (templates == null) return;
+            GSUITemplate[] all =
+            {
+                templates.list, templates.button, templates.rangeslider, templates.slider,
+                templates.dropdown, templates.header, templates.togglelist, templates.spacer,
+                templates.separator, templates.toggle, templates.input, templates.selector
+            };
+            foreach (var t in all)
+                if (t != null) FixSelectableColors(t.transform);
+        }
+
+        private static void FixSelectableColors(Transform root)
+        {
+            if (root == null) return;
+            foreach (var selectable in root.GetComponentsInChildren<Selectable>(true))
+            {
+                var c = selectable.colors;
+                var normal = c.normalColor;
+                var changed = false;
+                if (IsWashedOutWhite(c.selectedColor, normal))
+                {
+                    c.selectedColor = DeriveDarkStateColor(normal, 1.25f, 0.15f);
+                    changed = true;
+                }
+                if (IsWashedOutWhite(c.highlightedColor, normal))
+                {
+                    c.highlightedColor = DeriveDarkStateColor(normal, 1.20f, 0.12f);
+                    changed = true;
+                }
+                if (IsWashedOutWhite(c.pressedColor, normal))
+                {
+                    c.pressedColor = DeriveDarkStateColor(normal, 0.85f, 0.18f);
+                    changed = true;
+                }
+                if (changed) selectable.colors = c;
+
+                if (selectable is Dropdown dropdown && dropdown.template != null)
+                {
+                    foreach (var itemToggle in dropdown.template.GetComponentsInChildren<UnityEngine.UI.Toggle>(true))
+                    {
+                        var ic = itemToggle.colors;
+                        ic.highlightedColor = new Color(0.24f, 0.48f, 0.62f, 0.90f);
+                        ic.selectedColor = new Color(0.22f, 0.44f, 0.58f, 0.90f);
+                        ic.pressedColor = new Color(0.18f, 0.36f, 0.48f, 0.95f);
+                        itemToggle.colors = ic;
+                    }
+                }
+
+                if (selectable is InputField input)
+                {
+                    var sc = input.selectionColor;
+                    if (sc.a > 0.8f && (sc.r * 0.299f + sc.g * 0.587f + sc.b * 0.114f) > 0.70f)
+                        input.selectionColor = new Color(0.24f, 0.52f, 0.82f, 0.45f);
+                    input.customCaretColor = true;
+                    input.caretColor = Color.white;
+                    if (input.caretWidth < 2) input.caretWidth = 2;
+                    if (input.caretBlinkRate <= 0f) input.caretBlinkRate = 0.85f;
+                }
+            }
+        }
+
+        private static bool IsWashedOutWhite(Color stateColor, Color normalColor)
+        {
+            var normalLum = normalColor.r * 0.299f + normalColor.g * 0.587f + normalColor.b * 0.114f;
+            var stateLum = stateColor.r * 0.299f + stateColor.g * 0.587f + stateColor.b * 0.114f;
+            return stateLum > 0.70f && (normalLum < 0.65f || normalColor.a < 0.7f);
+        }
+
+        private static Color DeriveDarkStateColor(Color normal, float rgbScale, float alphaBoost)
+        {
+            return new Color(
+                Mathf.Clamp01(normal.r * rgbScale + (rgbScale > 1f ? 0.06f : 0f)),
+                Mathf.Clamp01(normal.g * rgbScale + (rgbScale > 1f ? 0.08f : 0f)),
+                Mathf.Clamp01(normal.b * rgbScale + (rgbScale > 1f ? 0.10f : 0f)),
+                Mathf.Clamp01(normal.a + alphaBoost));
         }
 
         private static void LocalizeUIElement(GSUI option)
