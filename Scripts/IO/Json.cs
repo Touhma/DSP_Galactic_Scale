@@ -98,22 +98,36 @@ namespace GalacticScale
             return result;
         }
 
-        public static bool LoadSettingsFromJson(string path)
+        public static bool LoadSettingsFromJson(string path) => LoadSettingsFromJson(path, resetSettings: false);
+
+        internal static bool LoadSettingsFromJson(string path, bool resetSettings)
         {
             Log("Start");
             if (!CheckJsonFileExists(path)) return false;
 
             Log("Path = " + path);
+            Log("Reading JSON");
+            string json;
+            try
+            {
+                json = File.ReadAllText(path);
+            }
+            catch (IOException e) when (e is FileNotFoundException || e is DirectoryNotFoundException)
+            {
+                Log("Json file no longer exists at " + path);
+                return false;
+            }
+
+            Log("Parsing JSON");
+            var data = fsJsonParser.Parse(json);
+            if (resetSettings) GSSettings.Reset(GSSettings.Seed);
+
             var serializer = new fsSerializer();
             GSSettings.Stars.Clear();
             Log("Initializing ThemeLibrary");
             GSSettings.ThemeLibrary = ThemeLibrary.Vanilla();
             GSSettings.GalaxyParams = new GSGalaxyParams();
-            Log("Reading JSON");
-            var json = File.ReadAllText(path);
             var result = GSSettings.Instance;
-            Log("Parsing JSON");
-            var data = fsJsonParser.Parse(json);
             Log("Trying To Deserialize JSON");
             serializer.TryDeserialize(data, ref result);
             LogJson(result.galaxyParams);

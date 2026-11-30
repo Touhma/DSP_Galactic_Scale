@@ -1,3 +1,18 @@
+## 2.81.3
+
+### Changes by Kimi-Arthur:
+
+**Improvements**
+
+- Translated the main menu update popup and loading screen splash notices.
+- Fixed GSUI whitening out selections in dropdown menus, improved dropdown menus contrast and highlights, and fixed invisible input field caret and highlights.
+
+### Changes by Devious:
+
+**Bugfixes**
+
+- Fixed camera issue causing the atmosphere of certain planet themes to not render.
+
 ## 2.81.2
 
 ### Changes by Kimi-Arthur:
