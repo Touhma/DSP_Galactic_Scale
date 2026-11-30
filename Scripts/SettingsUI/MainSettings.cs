@@ -13,6 +13,8 @@ namespace GalacticScale
         private GSUI _cheatModeCheckbox;
 
         private GSUI _exportButton;
+        private GSUI _loadButton;
+        private static string CustomGalaxiesPath => Path.Combine(DataDir, "CustomGalaxies");
 
         // private GSUI GeneratorCombobox;
         private List<string> _generatorNames = new();
@@ -165,7 +167,7 @@ namespace GalacticScale
             Preferences.Set("Generator", _generatorNames.IndexOf(ActiveGenerator.Name));
             // GS2.Log($"* {_generatorNames.IndexOf(ActiveGenerator.Name)}");
 
-            if (!filenames.Contains(Preferences.GetString("Import Filename", null))) Preferences.Set("Import Filename", filenames[0]);
+            RefreshFileNames();
             // GS2.Log("*");
         }
 
@@ -175,8 +177,6 @@ namespace GalacticScale
             UpdateGeneratorList();
             // GS2.LogJson(_generatorNames, true);
             _generatorsCombobox = Options.Add(GSUI.Combobox("Generator".Translate(), _generatorNames, 0, "Generator", GeneratorCallback, "Try them all!".Translate()));
-            RefreshFileNames();
-
             // Options.Add(GSUI.Checkbox("Vanilla Grid (200r)".Translate(), false, "Vanilla Grid", VanillaGridCheckboxCallback, "Use the vanilla grid for 200 size planets".Translate()));
 
             var VeinOptions = new GSOptions();
@@ -284,7 +284,7 @@ namespace GalacticScale
             JsonOptions.Add(GSUI.Input("Export Filename".Translate(), "My First Custom Galaxy", "Export Filename", null, "Excluding .json".Translate()));
             JsonOptions.Add(GSUI.Checkbox("Minify Exported JSON".Translate(), false, "Minify JSON", null, "Only save changes".Translate()));
             _exportButton = JsonOptions.Add(GSUI.Button("Export Custom Galaxy".Translate(), "Export".Translate(), ExportJsonGalaxy, null, "Save Galaxy to File".Translate()));
-            JsonGalaxies = JsonOptions.Add(GSUI.Combobox("Custom Galaxy".Translate(), filenames, CustomFileSelectorCallback, CustomFileSelectorPostfix, "Select a custom galaxy to load"));
+            JsonGalaxies = JsonOptions.Add(GSUI.Combobox("Custom Galaxy".Translate(), filenames, CustomFileSelectorCallback, UpdateCustomGalaxySelection, "Select a custom galaxy to load"));
             var CombatSettings = new GSOptions();
             CombatSettings.Add(GSUI.Checkbox("Enable Dark Fog".Translate(), true, "Combat", null, "Enable Enemies".Translate()));
             CombatSettings.Add(GSUI.Slider("Aggressiveness".Translate(), 0, 1, 5, 0.5f, "Aggressiveness", null, "How aggressive the AI is".Translate()));
@@ -297,7 +297,8 @@ namespace GalacticScale
             CombatSettings.Add(GSUI.Slider("Battle Threat Factor".Translate(), 0, 1, 8, 1, "Battle Threat Factor", null, "How much the AI cares about battle".Translate()));
             CombatSettings.Add(GSUI.Slider("Battle Exp Factor".Translate(), 0, 1, 8, 1, "Battle Exp Factor", null, "How much the AI cares about battle experience".Translate()));
             JsonOptions.Add(GSUI.Group("Combat Settings".Translate(), CombatSettings, "How the AI behaves".Translate()));
-            JsonOptions.Add(GSUI.Button("Load Custom Galaxy".Translate(), "Load", LoadJsonGalaxy, null, "Will end current game".Translate()));
+            _loadButton = JsonOptions.Add(GSUI.Button("Load Custom Galaxy".Translate(), "Load", LoadJsonGalaxy, null, "Will end current game".Translate()));
+            RefreshFileNames();
             DebugOptions.Add(GSUI.Spacer());
 
             Options.Add(GSUI.Group("Custom Galaxy Export/Import".Translate(), JsonOptions, "Export available once in game".Translate()));
@@ -305,21 +306,15 @@ namespace GalacticScale
 
         public void LoadJsonGalaxy(Val o)
         {
-            Save();
-            var ImportFilename = Preferences.GetString("Import Filename", null);
-            if (o != "Click") ImportFilename = "Pasta";
-            if (string.IsNullOrEmpty(ImportFilename))
+            var filename = o?.ToString() == "Click" ? ImportFilename : "Pasta";
+            if (string.IsNullOrEmpty(filename) || !LoadSettingsFromJson(Path.Combine(CustomGalaxiesPath, filename + ".json"), resetSettings: true))
             {
                 UIMessageBox.Show("Error".Translate(), "To use the Custom JSON Generator you must select a file to load.".Translate(), "Ok".Translate(), 1);
                 RefreshFileNames();
                 return;
             }
 
-            GSSettings.Reset(GSSettings.Seed);
-            var path = Path.Combine(Path.Combine(DataDir, "CustomGalaxies"), ImportFilename + ".json");
-            GSSettings.ThemeLibrary = ThemeLibrary.Vanilla();
-            //Warn(GSSettings.StarCount.ToString());
-            LoadSettingsFromJson(path);
+            Save();
             Log("Generator:Json|Generate|End");
             GSSettings.Instance.imported = true;
             // GS2.gameDesc.playerProto = 2;
@@ -789,7 +784,7 @@ namespace GalacticScale
 
         private void ExportJsonGalaxy(Val o)
         {
-            var outputDir = Path.Combine(DataDir, "CustomGalaxies");
+            var outputDir = CustomGalaxiesPath;
             var path = Path.Combine(outputDir, Preferences.GetString("Export Filename", "My First Galaxy") + ".json");
 
             if (!Directory.Exists(outputDir)) Directory.CreateDirectory(outputDir);
@@ -828,33 +823,36 @@ namespace GalacticScale
 
         public void RefreshFileNames()
         {
-            //GS2.Log("Refreshing Filenames");
-            var customGalaxiesPath = Path.Combine(DataDir, "CustomGalaxies");
-            if (!Directory.Exists(customGalaxiesPath)) Directory.CreateDirectory(customGalaxiesPath);
-
-            filenames = new List<string>(Directory.GetFiles(customGalaxiesPath, "*.json")).ConvertAll(Path.GetFileNameWithoutExtension);
-            if (filenames.Count == 0)
-                filenames.Add("No Files Found"); //foreach (string n in filenames) GS2.Log("File:" + n);
-            if (JsonGalaxies != null) JsonGalaxies.RectTransform.GetComponentInChildren<GSUIDropdown>().Items = filenames;
+            var folder = CustomGalaxiesPath;
+            Directory.CreateDirectory(folder);
+            filenames = new List<string>(Directory.GetFiles(folder, "*.json")).ConvertAll(Path.GetFileNameWithoutExtension);
+            JsonGalaxies?.SetItems(filenames.Count == 0 ? new List<string> { "No Files Found" } : filenames);
+            UpdateCustomGalaxySelection();
         }
 
         private void CustomFileSelectorCallback(Val result)
         {
             int index = result;
-            if (index > filenames.Count - 1) index = 0;
+            if (index < 0 || index >= filenames.Count) return;
             Preferences.Set("Import Filename", filenames[index]);
-            if (Preferences.GetString("Import Filename", null) == "No Files Found") Preferences.Set("Import Filename", "");
-            RefreshFileNames();
+            UpdateCustomGalaxySelection();
         }
 
-        private void CustomFileSelectorPostfix()
+        private void UpdateCustomGalaxySelection()
         {
-            Log("Json:Postfix");
-            var index = 0;
-            for (var i = 0; i < filenames.Count; i++)
-                if (Preferences.GetString("Import Filename", null) == filenames[i])
-                    index = i;
-            JsonGalaxies.RectTransform.GetComponentInChildren<GSUIDropdown>().Value = index;
+            var index = filenames.IndexOf(ImportFilename);
+            if (index < 0 && filenames.Count > 0) index = 0;
+            Preferences.Set("Import Filename", index >= 0 ? filenames[index] : string.Empty);
+
+            if (JsonGalaxies?.RectTransform != null)
+            {
+                var dropdown = JsonGalaxies.RectTransform.GetComponent<GSUIDropdown>()._dropdown;
+                dropdown.SetValueWithoutNotify(Mathf.Max(0, index));
+                dropdown.RefreshShownValue();
+            }
+
+            if (_loadButton?.RectTransform != null)
+                _loadButton.RectTransform.GetComponent<GSUIButton>()._button.interactable = index >= 0;
         }
 
         // Add property for UniverseObserveLevel
