@@ -9,6 +9,12 @@ namespace GalacticScale
         [HarmonyPatch(typeof(GameDesc), "Import")]
         public static void Import(BinaryReader r, ref GameDesc __instance)
         {
+            if (PatchOnGameData.ReadingPropertyData)
+            {
+                GS2.Import(r, "", preview: true);
+                return;
+            }
+
             GS2.Warn("Import");
             if (!GS2.IsMenuDemo)
             {

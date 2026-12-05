@@ -9,7 +9,7 @@ using NebulaAPI.Interfaces;
 namespace NebulaCompatibility
 {
     [BepInPlugin("dsp.galactic-scale.2.nebula", "Galactic Scale 2 Nebula Compatibility Plug-In", "1.0.0.0")]
-    [BepInDependency(NebulaModAPI.API_GUID)]
+    [BepInDependency(NebulaModAPI.API_GUID, "2.1.0")]
     public class Ignore_This_Warning_If_Not_Using_Nebula_Multiplayer_Mod : BaseUnityPlugin, IMultiplayerModWithSettings
     {
         public new static ManualLogSource Logger;
@@ -70,7 +70,7 @@ namespace NebulaCompatibility
         public static void NebulaStart()
         {
             IsMultiplayerActive = NebulaModAPI.IsMultiplayerActive;
-            IsClient = NebulaModAPI.IsMultiplayerActive && NebulaModAPI.MultiplayerSession.LocalPlayer.IsClient;
+            IsClient = IsMultiplayerActive && NebulaModAPI.MultiplayerSession.IsClient;
             GS2.Log($"IsMultiplayerActive:{IsMultiplayerActive} IsClient:{IsClient}");
         }
 

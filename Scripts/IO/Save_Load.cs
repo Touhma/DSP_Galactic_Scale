@@ -16,13 +16,15 @@ namespace GalacticScale
             // w.Write(json);
         }
 
-        public static bool Import(BinaryReader r, string LoadPath = "") // Load Settings from Save Game
+        public static bool Import(BinaryReader r, string LoadPath = "") => Import(r, LoadPath, SaveOrLoadWindowOpen);
+
+        internal static bool Import(BinaryReader r, string LoadPath, bool preview)
         {
             // return true;
             Warn("Import");
 
             Log("Importing from Save.");
-            if (!SaveOrLoadWindowOpen) GSSettings.Reset(0);
+            if (!preview) GSSettings.Reset(0);
             var serializer = new fsSerializer();
             var position = r.BaseStream.Position;
             Warn($"Initial Stream Position:{position}");
@@ -52,7 +54,7 @@ namespace GalacticScale
                 Warn("DSV Contained No GS2 Data.");
                 Warn(parseResult.FormattedMessages);
                 r.BaseStream.Position = position;
-                if (SaveOrLoadWindowOpen) return true;
+                if (preview) return true;
                 if (LoadPath == "" || !File.Exists(LoadPath)) // Must be a vanilla save?
                 {
                     ActiveGenerator = GetGeneratorByID("space.customizing.generators.vanilla");
@@ -63,7 +65,7 @@ namespace GalacticScale
             Warn($"parseResult:{parseResult.Succeeded}");
             Warn($"Input file : {LoadPath}");
             Warn($"After Parse, Stream Position:{r.BaseStream.Position}");
-            if (SaveOrLoadWindowOpen) return true;
+            if (preview) return true;
             var result = new GSSettings(0);
             if (LoadPath != "")
             {

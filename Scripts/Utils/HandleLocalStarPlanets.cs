@@ -66,6 +66,18 @@ namespace GalacticScale
                 return false;
             }
 
+            if (localPlanet == null && !GameMain.mainPlayer.warping &&
+                GameMain.gameScenario?.doodadManager?.IsDFCommunicatorInRange(2000.0) == true)
+            {
+                var birthStar = GameMain.galaxy.StarById(GameMain.galaxy.birthStarId);
+                if (birthStar != null)
+                {
+                    if (localStar == birthStar) return false;
+                    GameMain.data.ArriveStar(birthStar);
+                    return true;
+                }
+            }
+
             if (localStar != null && localStar.loaded) PreloadNearestPlanet(localStar);
 
             closestStar = localStar;

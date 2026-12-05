@@ -11,6 +11,7 @@ namespace GalacticScale
         [HarmonyTranspiler]
         [HarmonyPatch(typeof(BuildTool_Reform), "PrepareFlattenPoints")]
         [HarmonyPatch(typeof(BuildTool_Reform), "PrepareRestorePoints")]
+        [HarmonyPatch(typeof(BuildTool_Reform), "CalculateRestoreCost")]
         public static IEnumerable<CodeInstruction> RaiseClamp(IEnumerable<CodeInstruction> instructions)
         {
             var ins = instructions.ToList();

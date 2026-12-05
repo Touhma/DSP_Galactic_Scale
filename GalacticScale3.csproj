@@ -13,7 +13,7 @@
     <PropertyGroup>
         <AssemblyName>GalacticScale</AssemblyName>
         <Description>Galaxy Customization for Dyson Sphere Program</Description>
-        <Version>2.81.4</Version>
+        <Version>2.81.5</Version>
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
         <LangVersion>9.0</LangVersion>
         <OutDir>bin/$(Configuration)</OutDir>
@@ -26,8 +26,8 @@
         <PackageReference Include="BepInEx.Core" Version="5.4.17" />
         <PackageReference Include="BepInEx.PluginInfoProps" Version="1.*" />
         <PackageReference Include="UnityEngine.Modules" Version="2022.3.53" IncludeAssets="compile" />
-       <PackageReference Include="DysonSphereProgram.GameLibs" Version="0.10.35.29088-r.0" IncludeAssets="compile" />
-        <PackageReference Include="DysonSphereProgram.Modding.NebulaMultiplayerModApi" Version="2.0.0" IncludeAssets="compile" />
+       <PackageReference Include="DysonSphereProgram.GameLibs" Version="0.10.35.29642-r.0" IncludeAssets="compile" />
+        <PackageReference Include="DysonSphereProgram.Modding.NebulaMultiplayerModApi" Version="2.1.0" IncludeAssets="compile" />
     </ItemGroup>
     
     <ItemGroup Condition="'$(TargetFramework.TrimEnd(`0123456789`))' == 'net'">
@@ -104,6 +104,8 @@
         </ItemGroup>
     
         <ItemGroup>
+            <Compile Remove="Scripts\Patches\CosmicMessageManager\CreateCosmicMessage.cs" />
+            <Compile Remove="Scripts\Patches\GameScenarioLogic\Init.cs" />
             <Compile Remove="src\**" />
             <Compile Remove="srcOLD\**" />
             <Compile Remove="srcNEW\**" />

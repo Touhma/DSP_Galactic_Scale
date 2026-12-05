@@ -66,7 +66,7 @@ namespace GalacticScale
 
         [HarmonyPrefix]
         [HarmonyPatch(typeof(NearColliderLogic), "GetVeinsInAreaNonAlloc")]
-        public static bool GetVeinsInAreaNonAlloc(ref NearColliderLogic __instance, ref int __result, Vector3 center, float areaRadius, int[] veinIds, ref int ___activeColHashCount, ref int[] ___activeColHashes, ref ColliderContainer[] ___colChunks)
+        public static bool GetVeinsInAreaNonAlloc(ref NearColliderLogic __instance, ref int __result, Vector3 center, float areaRadius, ref int[] veinIds, ref int ___activeColHashCount, ref int[] ___activeColHashes, ref ColliderContainer[] ___colChunks)
         {
             if (veinIds == null) return true;
 
@@ -113,7 +113,7 @@ namespace GalacticScale
                     var activeColHash = ___activeColHashes[index1];
                     var colliderPool = ___colChunks[activeColHash].colliderPool;
                     for (var index2 = 1; index2 < ___colChunks[activeColHash].cursor; ++index2)
-                        if (colliderPool[index2].idType != 0 && colliderPool[index2].usage != EColliderUsage.Build && colliderPool[index2].objType == EObjectType.Vein && (colliderPool[index2].pos - center).sqrMagnitude <= areaRadius * (double)areaRadius + colliderPool[index2].ext.sqrMagnitude)
+                        if (colliderPool[index2].idType != 0 && !colliderPool[index2].isForBuild && colliderPool[index2].objType == EObjectType.Vein && (colliderPool[index2].pos - center).sqrMagnitude <= areaRadius * (double)areaRadius + colliderPool[index2].ext.sqrMagnitude)
                         {
                             var flag = false;
                             for (var index3 = 0; index3 < num; ++index3)
@@ -123,7 +123,9 @@ namespace GalacticScale
                                     break;
                                 }
 
-                            if (!flag) veinIds[num++] = colliderPool[index2].objId;
+                            if (flag) continue;
+                            if (num == veinIds.Length) Array.Resize(ref veinIds, Math.Max(1, num * 2));
+                            veinIds[num++] = colliderPool[index2].objId;
                         }
                 }
 

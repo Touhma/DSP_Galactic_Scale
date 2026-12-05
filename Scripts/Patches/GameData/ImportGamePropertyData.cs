@@ -1,46 +1,26 @@
-﻿using System.IO;
+﻿using System;
 using HarmonyLib;
 
 namespace GalacticScale
 {
     public partial class PatchOnGameData
     {
+        [ThreadStatic]
+        internal static bool ReadingPropertyData;
+
         [HarmonyPrefix]
-        [HarmonyPatch(typeof(GameData), "ImportGamePropertyData")]
-        public static bool ImportGamePropertyData(BinaryReader r, ref ClusterPropertyData __result)
+        [HarmonyPatch(typeof(GameData), nameof(GameData.ImportGamePropertyData))]
+        public static void BeginPropertyPreview(out bool __state)
         {
-            GS2.Warn("Importing GamePropertyData");
-            var num = r.ReadInt32();
-            if (num >= 4) r.ReadInt32();
-            var accountData = AccountData.NULL;
-            if (num >= 3) accountData.Import(r);
-            if (accountData.isNull) accountData = AccountData.me;
-            r.ReadString();
-            new GameDesc().Import(r);
-            GS2.Import(r);
-            GS2.Warn("Imported GS2 Data");
-            r.ReadInt64();
-            if (num >= 7)
-            {
-                GS2.Warn($"Loading AchievData {num}");
-                var gameAchievementData = new GameAchievementData();
-                gameAchievementData.Init();
-                gameAchievementData.Import(r);
-            }
+            __state = ReadingPropertyData;
+            ReadingPropertyData = true;
+        }
 
-            if (num >= 1)
-            {
-                GS2.Warn("LoadingPrefsData");
-                new GamePrefsData().Import(r);
-            }
-
-            GS2.Warn("Loaded");
-            var gameHistoryData = new GameHistoryData();
-            gameHistoryData.Init(new GameData());
-            GS2.Warn("Loading GameHistoryData");
-            gameHistoryData.Import(r);
-            __result = gameHistoryData.propertyData;
-            return false;
+        [HarmonyFinalizer]
+        [HarmonyPatch(typeof(GameData), nameof(GameData.ImportGamePropertyData))]
+        public static void EndPropertyPreview(bool __state)
+        {
+            ReadingPropertyData = __state;
         }
     }
 }

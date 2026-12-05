@@ -36,7 +36,8 @@ namespace GalacticScale
         // assign newLocalVar to all variables which request num5
         [HarmonyTranspiler]
         [HarmonyPatch(typeof(PlanetFactory), nameof(PlanetFactory.FlattenTerrain))]
-        private static IEnumerable<CodeInstruction> PlanetFactory_FlattenTerrain_Transpiler(IEnumerable<CodeInstruction> instructions, ILGenerator generator)
+        [HarmonyPatch(typeof(PlanetFactory), nameof(PlanetFactory.FlattenTerrainReform))]
+        private static IEnumerable<CodeInstruction> PlanetFactory_FlattenTerrain_Transpiler(IEnumerable<CodeInstruction> instructions, ILGenerator generator, System.Reflection.MethodBase __originalMethod)
         {
             var intNum5 = generator.DeclareLocal(typeof(int));
 
@@ -57,14 +58,17 @@ namespace GalacticScale
             // assign the result of the calculation to new local variable
             matcher.Advance(-1); // move back to conv.i2
             matcher.SetOpcodeAndAdvance(OpCodes.Conv_I4); // conv.i2 -> conv.i4
-            matcher.SetAndAdvance(OpCodes.Stloc_S, intNum5.LocalIndex); // stloc.s 13 -> stloc.s intNum5
+            matcher.SetAndAdvance(OpCodes.Stloc_S, intNum5); // stloc.s 13 -> stloc.s intNum5
 
             // find all places reading old variable, replace them with new local variable
             while (matcher.IsValid)
             {
                 matcher.MatchForward(true, new CodeMatch(instruction => instruction.opcode == OpCodes.Ldloc_S && ((LocalBuilder)instruction.operand).LocalIndex == oldNum5Index));
-                if (matcher.IsValid) matcher.SetAndAdvance(OpCodes.Ldloc_S, intNum5.LocalIndex);
+                if (matcher.IsValid) matcher.SetAndAdvance(OpCodes.Ldloc_S, intNum5);
             }
+
+            if (__originalMethod.Name == nameof(PlanetFactory.FlattenTerrainReform))
+                return matcher.InstructionEnumeration();
 
             // find codes look like A = new Type[1024]
             matcher.Start();

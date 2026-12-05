@@ -1,29 +1,21 @@
+using System.Collections.Generic;
+using System.Reflection.Emit;
 using HarmonyLib;
-using UnityEngine;
 
 namespace GalacticScale
 {
     public partial class PatchOnBuildTool_Reform
     {
-        [HarmonyPrefix]
-        [HarmonyPatch(typeof(BuildTool_Reform), nameof(BuildTool_Reform.UpdateRaycastAndReform))]
-        public static void StoreBrushSizeForHotkeys(BuildTool_Reform __instance, out int __state)
+        [HarmonyTranspiler]
+        [HarmonyPatch(typeof(BuildTool_Reform), nameof(BuildTool_Reform.ExecuteBrushAction))]
+        public static IEnumerable<CodeInstruction> ExtendBrushSizeHotkeys(IEnumerable<CodeInstruction> instructions)
         {
-            __state = __instance.brushSize;
-        }
-
-        [HarmonyPostfix]
-        [HarmonyPatch(typeof(BuildTool_Reform), nameof(BuildTool_Reform.UpdateRaycastAndReform))]
-        public static void ExtendBrushSizeHotkeys(BuildTool_Reform __instance, int __state)
-        {
-            if (VFInput._cursorPlusKey.onDown && __state >= 10)
-            {
-                __instance.brushSize = Mathf.Min(__state + 1, MaxBrushSize);
-            }
-            else if (VFInput._cursorMinusKey.onDown && __state > 10)
-            {
-                __instance.brushSize = Mathf.Max(__state - 1, 10);
-            }
+            var brushSize = AccessTools.Field(typeof(BuildTool_Reform), nameof(BuildTool_Reform.brushSize));
+            return new CodeMatcher(instructions)
+                .MatchForward(true, new CodeMatch(OpCodes.Ldfld, brushSize), new CodeMatch(OpCodes.Ldc_I4_S, (sbyte)10))
+                .ThrowIfInvalid("Foundation brush size limit not found")
+                .SetOperandAndAdvance((sbyte)MaxBrushSize)
+                .InstructionEnumeration();
         }
     }
 }

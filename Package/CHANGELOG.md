@@ -1,3 +1,19 @@
+## 2.81.5
+
+### Changes by Devious:
+
+**Bugfixes**
+
+- Fixed the startup error on DSP 0.10.35.29642.
+- Updated the flight and Dark Fog communicator indicators to use the new and expanded Cosmic Message system, including relic detection, pinning, and tracking.
+- Fixed the Dark Fog communicator being invisible and having no interaction prompt when its orbit took it outside the birth system's boundary.
+- Fixed save previews reading Galactic Scale settings twice and let DSP initialize relic history for new games.
+- Fixed vegetation planting on non-vanilla-sized planets. Also corrected foundation height calculations on large planets and brush updates above 10×10 when laying foundations or restoring terrain.
+
+**Improvements**
+
+- Updated multiplayer integration to Nebula Multiplayer Mod API 2.1.0
+
 ## 2.81.4
 
 ### Changes by Kimi-Arthur:

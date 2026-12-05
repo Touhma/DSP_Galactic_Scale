@@ -294,122 +294,7 @@ namespace GalacticScale
                         }
                 }
 
-                // Handle cosmic messages - Updated to match latest game version
-                if (GameMain.gameScenario != null)
-                {
-                    try
-                    {
-                        CosmicMessageManager cosmicMessageManager = GameMain.gameScenario.cosmicMessageManager;
-                        if (cosmicMessageManager != null && cosmicMessageManager.messages != null)
-                        {
-                            CosmicMessageData[] messages = cosmicMessageManager.messages;
-                            for (int l = 1; l < messages.Length; l++)
-                            {
-                                CosmicMessageData cosmicMessageData = messages[l];
-                                if (cosmicMessageData != null && cosmicMessageData.protoId != 0)
-                                {
-                                    bool flag8 = false;
-                                    int protoId = cosmicMessageData.protoId;
-                                    
-                                    // Safe LDB access
-                                    try { LDB.cosmicMessages.Select(cosmicMessageData.protoId); }
-                                    catch (System.Exception) { continue; }
-                                    
-                                    if (__instance.uiGame.dfSpaceGuideOnFinal && !flag8 && 
-                                        __instance.history != null && __instance.history.GetMessagePin(protoId) == EPin.Show)
-                                    {
-                                        flag8 = true;
-                                    }
-                                    
-                                    VectorLF3 vectorLF6 = cosmicMessageData.uPosition - camUPos;
-                                    double num15 = directionOfView.x * vectorLF6.x + directionOfView.y * vectorLF6.y + directionOfView.z * vectorLF6.z;
-                                    
-                                    if (!flag8 && cosmicMessageManager.IsMessageVisible(protoId))
-                                    {
-                                        flag8 = true;
-                                        if (__instance.gameData != null && __instance.gameData.mainPlayer != null &&
-                                            (cosmicMessageData.uPosition - __instance.gameData.mainPlayer.uPosition).magnitude < 500.0)
-                                        {
-                                            flag8 = false;
-                                        }
-                                        if (flag8 && __instance.history != null && __instance.history.GetMessagePin(protoId) == EPin.Hide)
-                                        {
-                                            flag8 = false;
-                                        }
-                                        if (!flag8 && num15 > 0.0)
-                                        {
-                                            num15 /= vectorLF6.magnitude;
-                                            if (num15 > 0.999)
-                                            {
-                                                flag8 = true;
-                                            }
-                                        }
-                                        if (cosmicMessageData.doodadProtoId == 5)
-                                        {
-                                            flag8 = __instance.uiGame.dfSpaceGuideOnFinal;
-                                        }
-                                    }
-                                    
-                                    if (!flag8 && __instance.gameData != null && __instance.gameData.mainPlayer != null && 
-                                        __instance.gameData.mainPlayer.navigation != null && 
-                                        __instance.gameData.mainPlayer.navigation.indicatorMsgId == protoId && num15 > 0.0)
-                                    {
-                                        num15 /= vectorLF6.magnitude;
-                                        if (num15 > 0.999)
-                                        {
-                                            flag8 = true;
-                                        }
-                                    }
-                                    
-                                    if (__instance.mouseInMessage == protoId)
-                                    {
-                                        flag8 = true;
-                                    }
-                                    
-                                    if (flag8)
-                                    {
-                                        flag8 = __instance.CheckVisible(pId0, 0, cosmicMessageData.uPosition, camUPos);
-                                    }
-                                    
-                                    if (flag8)
-                                    {
-                                        try
-                                        {
-                                            VectorLF3 vec = Maths.QInvRotateLF(__instance.relRot, cosmicMessageData.uPosition - __instance.relPos);
-
-                                            // --- GS2 Logging START ---
-                                            // Determine type first to log it correctly
-                                            ESpaceGuideType guideType;
-                                            var doodad = LDB.doodads.Select(cosmicMessageData.doodadProtoId);
-                                            guideType = (doodad != null && doodad.ID == 5) ?
-                                                ESpaceGuideType.DFCommunicator : ESpaceGuideType.CosmicMessage;
-
-                                            if (guideType == ESpaceGuideType.CosmicMessage || guideType == ESpaceGuideType.DFCommunicator)
-                                            {
-                                                // GS2.Log($"Setting Entry for {guideType} ID:{protoId} | uPos: {cosmicMessageData.uPosition} | RelVec: {vec} | uPosMag: {cosmicMessageData.uPosition.magnitude:E2} | RelVecMag: {vec.magnitude:E2}");
-                                            }
-                                            // --- GS2 Logging END ---
-
-                                            __instance.SetEntry(ref _guidecnt, guideType, protoId, 0, vec, 1f);
-                                        }
-                                        catch (System.Exception ex)
-                                        {
-                                            // GS2.Warn($"Error setting cosmic message entry: {ex.Message}");
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        else
-                        {
-                            // GS2.Warn("Cosmic message manager or messages array is null");
-                        }
-                    }
-                    catch (System.Exception ex)
-                    {
-                        GS2.Error($"Exception in cosmic message handling: {ex.Message}");
-                    }
-                }
+                AddDoodadEntries(__instance, ref _guidecnt, pId0, camUPos, directionOfView);
             }
             //end 0.9.25 update
 
@@ -435,6 +320,47 @@ namespace GalacticScale
                 GS2.Error($"Error in final section of OnLateUpdate: {ex.Message}");
             }
             return false;
+        }
+
+        private static void AddDoodadEntries(UISpaceGuide guide, ref int count, int localAstroId, VectorLF3 cameraPosition, VectorLF3 viewDirection)
+        {
+            var manager = GameMain.gameScenario?.doodadManager;
+            var objects = manager?.doodadObjPool;
+            if (objects == null) return;
+
+            var player = guide.gameData.mainPlayer;
+            var trackedId = player.navigation.indicatorDoodadObjId;
+            for (int id = 1; id < objects.Length; id++)
+            {
+                var doodad = objects[id];
+                if (doodad == null) continue;
+
+                var type = DoodadManager.GetObjType(doodad);
+                var pin = guide.history.GetDoodadObjPin(doodad);
+                var offset = doodad.uPosition - cameraPosition;
+                var dot = viewDirection.x * offset.x + viewDirection.y * offset.y + viewDirection.z * offset.z;
+                bool underCursor = dot > 0 && dot / offset.magnitude > 0.999;
+                bool visible = guide.uiGame.dfSpaceGuideOnFinal && pin == EPin.Show;
+                if (type == EDoodadObjType.Doodad && trackedId == id) visible = true;
+                if (!visible && manager.IsDoodadObjVisibleInSpaceGuide(doodad))
+                {
+                    visible = type == EDoodadObjType.DFCommunicator
+                        ? guide.uiGame.dfSpaceGuideOnFinal
+                        : ((doodad.uPosition - player.uPosition).sqrMagnitude >= 250000 && pin != EPin.Hide) || underCursor;
+                }
+
+                if (!visible && guide.mouseInDoodad != id && !(trackedId == id && underCursor)) continue;
+                if (!guide.CheckVisible(localAstroId, 0, doodad.uPosition, cameraPosition)) continue;
+
+                var guideType = type switch
+                {
+                    EDoodadObjType.Doodad => ESpaceGuideType.Doodad,
+                    EDoodadObjType.DFCommunicator => ESpaceGuideType.DFCommunicator,
+                    _ => ESpaceGuideType.CosmicMessage
+                };
+                var position = Maths.QInvRotateLF(guide.relRot, doodad.uPosition - guide.relPos);
+                guide.SetEntry(ref count, guideType, id, 0, position, 1f);
+            }
         }
 
         private static void ProcessHiveStuff(ref UISpaceGuide __instance, ref int _guidecnt)
