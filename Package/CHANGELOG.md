@@ -1,3 +1,13 @@
+## 2.81.6
+
+### Changes by Devious:
+
+**Bugfixes**
+
+- Matched the current vanilla playlists for Mariterra, Tropicana, Aquatica, Prairiea, Crimsonis, Sulfuria, and Maroonfrost. Existing saves will be corrected if their playlists match the previous GS2 defaults.
+- Limited the in-game Dark Fog hive cue to 0.25 AU from a developed hive. It plays once per approach and fades out when you leave range or combat music starts.
+- A nearby Dark Fog hive targeting the player can now trigger combat music before it sends incoming units.
+
 ## 2.81.5
 
 ### Changes by Devious:

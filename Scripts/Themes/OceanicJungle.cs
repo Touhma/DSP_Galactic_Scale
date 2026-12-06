@@ -147,7 +147,7 @@ namespace GalacticScale
             WaterItemId = 1000,
             Musics = new[]
             {
-                9
+                16
             },
             SFXPath = "SFX/sfx-amb-ocean-1",
             SFXVolume = 0.52f,

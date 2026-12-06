@@ -141,7 +141,8 @@ namespace GalacticScale
             Musics = new[]
             {
                 4,
-                11
+                11,
+                27
             },
             SFXPath = "SFX/sfx-amb-desert-2",
             SFXVolume = 0.3f,

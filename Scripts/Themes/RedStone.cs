@@ -155,7 +155,7 @@ Eigenbit = 10,
             WaterItemId = 1000,
             Musics = new[]
             {
-                9
+                15
             },
             SFXPath = "SFX/sfx-amb-ocean-1",
             SFXVolume = 0.53f,

@@ -116,6 +116,7 @@ Eigenbit = 9,
             Musics = new[]
             {
                 10,
+                20,
                 11
             },
             SFXPath = "SFX/sfx-amb-lava-1",
