@@ -17,8 +17,9 @@ namespace GalacticScale
         [HarmonyPatch(typeof(UIGalaxySelect), "UpdateUIDisplay")]
         public static bool UpdateUIDisplay(ref UIGalaxySelect __instance, GalaxyData galaxy)
         {
-            if (NebulaCompat.IsClient) return true;
+            // Showing a galaxy is no slider change; UIPostfix adds the listener back
             __instance.starCountSlider.onValueChanged.RemoveListener(__instance.OnStarCountSliderValueChange);
+            if (NebulaCompat.IsClient) return true;
             if (galaxy == null) return false;
 
             if (galaxy.stars == null) return false;
