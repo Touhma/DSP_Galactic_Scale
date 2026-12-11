@@ -1,6 +1,5 @@
 using System;
 using System.Collections;
-using System.IO;
 using System.Reflection;
 using BepInEx;
 using BepInEx.Logging;
@@ -55,16 +54,6 @@ namespace GalacticScale
 
         private void ApplyHarmonyPatches()
         {
-            Directory.CreateDirectory("./mmdump");
-            // {
-                foreach (var file in new DirectoryInfo("./mmdump").GetFiles())
-                {
-                    file.Delete();
-                }
-
-                // Environment.SetEnvironmentVariable("MONOMOD_DMD_TYPE", "cecil");
-                // Environment.SetEnvironmentVariable("MONOMOD_DMD_DUMP", "./mmdump");
-            // }
             try
             {
                 var harmony = new Harmony("dsp.galactic-scale.2");
