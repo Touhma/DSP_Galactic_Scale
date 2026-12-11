@@ -94,15 +94,10 @@ namespace GalacticScale
                 return false;
               
             }
-            else
+            else if (__instance.galaxySelect.active)
             {
-                //Nebula PROBABLY NEEDS FIXING AS OF 0.10.31.24646
-                if (NebulaCompat.IsMultiplayerActive)
-                {
-                    // GS2.Warn("27");
-                    NEB.Hack.EnterGame(UIRoot._instance.galaxySelect);
-                    // GS2.Warn("28");
-                }
+                // Nebula patches ApplySetting to start the game from its lobby
+                __instance.galaxySelect.ApplySetting();
             }
             // GS2.Warn("29");
             return false;
