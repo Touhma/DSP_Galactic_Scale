@@ -27,6 +27,15 @@ namespace GalacticScale
 
         public static GalaxyData ProcessGalaxy(GameDesc desc, bool sketchOnly = false)
         {
+            lock (PlanetModelingManager.planetProcessingLock)
+            {
+                Modeler.ResetScans();
+                return GenerateGalaxy(desc, sketchOnly);
+            }
+        }
+
+        private static GalaxyData GenerateGalaxy(GameDesc desc, bool sketchOnly)
+        {
             Log($"Start ProcessGalaxy:{sketchOnly} StarCount:{gameDesc.starCount} Seed:{gameDesc.galaxySeed} Called By{GetCaller()}. Galaxy StarCount : {galaxy?.stars?.Length}");
             if (builtinThemeCount < 0 && LDB._themes?.dataArray != null)
             {

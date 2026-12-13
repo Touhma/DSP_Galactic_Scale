@@ -37,43 +37,25 @@ namespace GalacticScale
             //GS2.Log(model.stars.Count.ToString()+" Stars Already in Model");
             model.stars.Clear();
             var result = fsResult.Success;
-            var seed = 0;
-            //GS2.Log("Deserializing Seed");
-            if (data.ContainsKey("seed")) DeserializeMember(data, null, "seed", out seed);
+            if (data.ContainsKey("seed")) result += DeserializeMember(data, null, "seed", out model.seed);
+            if (data.ContainsKey("Seed")) result += DeserializeMember(data, null, "Seed", out model.seed);
+            if (data.ContainsKey("galaxyParams")) result += DeserializeMember(data, null, "galaxyParams", out model.galaxyParams);
+            if (data.ContainsKey("GalaxyParams")) result += DeserializeMember(data, null, "GalaxyParams", out model.galaxyParams);
 
-            if (data.ContainsKey("Seed")) DeserializeMember(data, null, "Seed", out seed);
+            var starsKey = data.ContainsKey("Stars") ? "Stars" : "stars";
+            result += DeserializeMember(data, null, starsKey, out model.stars);
+            if (result.Failed || model.stars == null || model.stars.Exists(star => star == null))
+                return result + fsResult.Fail("Invalid star list in galaxy settings.");
 
-            model.seed = seed;
-            //GS2.Log("seed");
-            GS2.Log("Deserializing GalaxyParams");
-            var galaxyParams = new GSGalaxyParams();
-            if (data.ContainsKey("galaxyParams")) DeserializeMember(data, null, "galaxyParams", out galaxyParams);
-
-            if (data.ContainsKey("GalaxyParams")) DeserializeMember(data, null, "GalaxyParams", out galaxyParams);
-            model.galaxyParams = galaxyParams;
-            GS2.Log("Deserializing Stars");
-            GSStars stars = null;
-            if (data.ContainsKey("stars")) DeserializeMember(data, null, "stars", out stars);
-
-            if (data.ContainsKey("Stars")) DeserializeMember(data, null, "Stars", out stars);
-
-            model.stars = stars;
-            GS2.Log("Deserializing ThemeLibrary");
-            ThemeLibrary tl = null;
-            if (data.ContainsKey("themeLibrary")) DeserializeMember(data, null, "themeLibrary", out tl);
-
-            if (data.ContainsKey("ThemeLibrary")) DeserializeMember(data, null, "ThemeLibrary", out tl);
-
-            model.themeLibrary = tl;
-            string birthPlanetName = null;
+            if (data.ContainsKey("themeLibrary")) result += DeserializeMember(data, null, "themeLibrary", out model.themeLibrary);
+            if (data.ContainsKey("ThemeLibrary")) result += DeserializeMember(data, null, "ThemeLibrary", out model.themeLibrary);
             if (data.ContainsKey("BirthPlanet"))
             {
-                DeserializeMember(data, null, "BirthPlanet", out birthPlanetName);
-                DeserializeMember(data, null, "BirthCopper", out GSSettings.BirthCopper);
-                DeserializeMember(data, null, "BirthIron", out GSSettings.BirthIron);
+                result += DeserializeMember(data, null, "BirthPlanet", out string birthPlanetName);
+                if (data.ContainsKey("BirthCopper")) result += DeserializeMember(data, null, "BirthCopper", out GSSettings.BirthCopper);
+                if (data.ContainsKey("BirthIron")) result += DeserializeMember(data, null, "BirthIron", out GSSettings.BirthIron);
+                if (result.Succeeded && !string.IsNullOrEmpty(birthPlanetName)) GSSettings.BirthPlanetName = birthPlanetName;
             }
-
-            if (!string.IsNullOrEmpty(birthPlanetName)) GSSettings.BirthPlanetName = birthPlanetName;
 
             return result;
         }

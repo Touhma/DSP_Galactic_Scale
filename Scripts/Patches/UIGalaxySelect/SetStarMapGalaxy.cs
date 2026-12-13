@@ -11,7 +11,13 @@ namespace GalacticScale
         [HarmonyPatch(typeof(UIGalaxySelect), "SetStarmapGalaxy")]
         public static bool SetStarmapGalaxy(ref UIGalaxySelect __instance)
         {
-            GS2.Warn("B");
+            if (!NebulaCompat.IsMultiplayerActive && __instance.active &&
+                __instance.starmap?.galaxyData != null && VFInput.rtsConfirm.pressing)
+            {
+                DeferPreview(__instance);
+                return false;
+            }
+            if (delayer != null) delayer.active = false;
             if (NebulaCompat.IsMultiplayerActive && NebulaCompat.IsClient && !GSSettings.lobbyReceivedUpdateValues)
             {
                 GS2.Warn("Running Nebula Code");
@@ -25,32 +31,21 @@ namespace GalacticScale
             // GS2.Log("Start");
             if (__instance.gameDesc != null && __instance.gameDesc.starCount <= 0) __instance.gameDesc.starCount = 1;
 
-            GalaxyData galaxy; // = __instance.starmap.galaxyData;
-
-            // if (GS2.Vanilla)
-            //     galaxy = UniverseGen.CreateGalaxy(__instance.gameDesc);
-            // else
-                // GS2.Warn("Processing Galaxy");
-                galaxy = GS2.ProcessGalaxy(__instance.gameDesc, true); //sp00ktober you probably want to alter this instead
-
-            // GS2.Warn("Done");
-            if (__instance.starmap == null) GS2.Warn("Starmap Null");
-            if (__instance.starmap.galaxyData == null) GS2.Warn("starmapgalaxydata Null");
-            // GS2.Warn("TESTING1");
-            if (__instance.starmap.galaxyData != null)
+            if (SystemDisplay.inSystemDisplay) SystemDisplay.AbortRender(__instance.starmap);
+            GalaxyData galaxy;
+            lock (PlanetModelingManager.planetProcessingLock)
             {
-                // GS2.Warn("TESTING2");
-                // GS2.Warn("Freeing GalaxyData!!!!!!!!!!!!!!!!!!!");
-                __instance.starmap.galaxyData.Free();
+                galaxy = GS2.ProcessGalaxy(__instance.gameDesc, true);
+                if (galaxy == null) return false;
+
+                var previous = __instance.starmap.galaxyData;
+                __instance.starmap.galaxyData = galaxy;
+                if (previous != null && previous != galaxy)
+                {
+                    previous.Free();
+                    RetiredPreview(__instance);
+                }
             }
-
-            if (galaxy == null) GS2.Warn("galaxy Null");
-            // else GS2.Warn("Galaxy not null");
-            __instance.starmap.galaxyData = galaxy;
-            // GS2.Warn("TESTING3");
-            // GameMain.data.galaxy = galaxy; // this line is important to let the client load into the correct galaxy lol
-
-            // __instance.UpdateUIDisplay(__instance.starmap.galaxyData);
             __instance.UpdateUIDisplay(galaxy);
             __instance.UpdateParametersUIDisplay();
             __instance.autoCameraYaw = true;

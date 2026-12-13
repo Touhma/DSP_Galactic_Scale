@@ -22,8 +22,7 @@ namespace GalacticScale
                 genPlanetReqList ??= new Queue<PlanetData>(100);
                 modPlanetReqList ??= new Queue<PlanetData>(100);
                 fctPlanetReqList ??= new Queue<PlanetData>(100);
-                lock (scnPlanetReqList)
-                    while (scnPlanetReqList.Count > 0) scnPlanetReqList.Dequeue().scanning = false;
+                ResetScans();
                 lock (genPlanetReqList) genPlanetReqList.Clear();
                 lock (modPlanetReqList) modPlanetReqList.Clear();
                 lock (fctPlanetReqList) fctPlanetReqList.Clear();

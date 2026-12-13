@@ -28,6 +28,12 @@ namespace GalacticScale
 
         [NonSerialized] public Cubemap ReflectionMap;
 
+        [NonSerialized] private GSTheme tintOwner;
+        [NonSerialized] private Cubemap tintSource;
+        [NonSerialized] private uint tintSourceVersion;
+        [NonSerialized] private Color cachedTint;
+        [NonSerialized] private Cubemap tintedMap;
+
         public Color Reflections;
         public string ResourcePath;
         public Color WaterColor1 = Color.black;
@@ -94,12 +100,23 @@ namespace GalacticScale
                 //if (bundle == null) bundle = AssetBundle.LoadFromFile(Path.Combine(Path.GetDirectoryName(Assembly.GetAssembly(typeof(GS2)).Location), "galacticbundle"));
                 if (CubeMap == "GS2")
                 {
-                    var x = GS2.Bundle.LoadAsset<Cubemap>("cube2");
-                    if (Reflections.a != 0)
-                        ReflectionMap = Utils.TintCubeMap(x, Reflections);
+                    var source = GS2.Bundle.LoadAsset<Cubemap>("cube2");
+                    if (Reflections.a != 0 && source != null)
+                    {
+                        if (tintedMap == null || tintOwner != theme || source != tintSource ||
+                            tintSourceVersion != source.updateCount || !cachedTint.Equals(Reflections))
+                        {
+                            tintedMap = Utils.TintCubeMap(source, Reflections);
+                            tintOwner = theme;
+                            tintSource = source;
+                            tintSourceVersion = source.updateCount;
+                            cachedTint = Reflections;
+                        }
+                        ReflectionMap = tintedMap;
+                    }
                     // GS2.Log("Set Reflection Map to Tinted One");
                     else
-                        ReflectionMap = x;
+                        ReflectionMap = source;
                 }
             }
 
@@ -135,6 +152,9 @@ namespace GalacticScale
         public GSAmbientSettings Clone()
         {
             var a = (GSAmbientSettings)MemberwiseClone();
+            a.tintOwner = null;
+            a.tintSource = null;
+            a.tintedMap = null;
             if (ReflectionMap != null && ReflectionMap.name.Split('_')[0] != "def")
                 a.ReflectionMap = Object.Instantiate(ReflectionMap);
 

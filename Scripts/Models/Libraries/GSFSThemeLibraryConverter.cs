@@ -42,7 +42,8 @@ namespace GalacticScale
             foreach (var kvp in data)
             {
                 GSTheme theme;
-                DeserializeMember(data, null, kvp.Key, out theme);
+                result += DeserializeMember(data, null, kvp.Key, out theme);
+                if (result.Failed || theme == null) return result + fsResult.Fail("Invalid theme: " + kvp.Key);
                 if (model.TryGetValue(kvp.Key, out var builtIn))
                 {
                     if (LegacyMusic.TryGetValue(kvp.Key, out var legacyMusic) &&

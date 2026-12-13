@@ -8,9 +8,26 @@ namespace GalacticScale
 {
     public static partial class Modeler
     {
+        private static volatile bool scanMemoryExhausted;
+
+        // Call under planetProcessingLock before replacing the galaxy used by the worker.
+        internal static void CancelPendingScans()
+        {
+            var queue = scnPlanetReqList;
+            if (queue == null) return;
+            lock (queue)
+                while (queue.Count != 0) queue.Dequeue().scanning = false;
+        }
+
+        internal static void ResetScans()
+        {
+            CancelPendingScans();
+            scanMemoryExhausted = false;
+        }
+
         public static void RequestScanPlanetPriority(PlanetData planet)
         {
-            if (planet == null || planet.scanned) return;
+            if (scanMemoryExhausted || planet == null || planet.scanned) return;
 
             var queue = scnPlanetReqList;
             if (queue == null)
@@ -21,6 +38,7 @@ namespace GalacticScale
 
             lock (queue)
             {
+                if (scanMemoryExhausted) return;
                 var pending = queue.ToArray();
                 var queuedAlready = Array.Exists(pending, queuedPlanet => queuedPlanet == planet);
                 if (!queuedAlready && (planet.scanning || planet.data != null || planet.loaded || planet.loading)) return;
@@ -38,7 +56,7 @@ namespace GalacticScale
 
         public static void RequestScanStarPriority(StarData star)
         {
-            if (star == null) return;
+            if (scanMemoryExhausted || star == null) return;
 
             var queue = scnPlanetReqList;
             if (queue == null)
@@ -49,6 +67,7 @@ namespace GalacticScale
 
             lock (queue)
             {
+                if (scanMemoryExhausted) return;
                 var pending = queue.ToArray();
                 var pendingSet = new HashSet<PlanetData>(pending);
                 var prioritized = new List<PlanetData>();
@@ -119,43 +138,37 @@ namespace GalacticScale
                     var queue = scnPlanetReqList;
                     lock (queue)
                     {
-                        if (scnPlanetReqList.Count > 0) calcPlanet = scnPlanetReqList.Dequeue();
-                    }
-
-                    if (calcPlanet != null && calcPlanet.loading)
-                    {
-                        calcPlanet.scanning = false;
-                        calcPlanet = null;
+                        if (scanMemoryExhausted)
+                        {
+                            while (queue.Count != 0) queue.Dequeue().scanning = false;
+                        }
+                        else if (queue.Count != 0) calcPlanet = queue.Dequeue();
+                        scanBusy = calcPlanet != null;
                     }
 
                     if (calcPlanet != null)
                     {
                         processing.Add(calcPlanet);
-                        bool hadData = calcPlanet.data != null;
-                        bool scanSucceeded = false;
                         try
                         {
-                            scanSucceeded = ScanPlanetGS(calcPlanet);
+                            if (!calcPlanet.loading && !calcPlanet.scanned)
+                                ScanPlanetGS(calcPlanet);
                         }
                         catch (Exception ex)
                         {
-                            lock (planetScanThreadError)
+                            if (ex is OutOfMemoryException)
                             {
-                                if (string.IsNullOrEmpty(planetScanThreadError)) planetScanThreadError = ex.ToString();
+                                scanMemoryExhausted = true;
+                                CancelPendingScans();
                             }
-
-                            GS2.Warn($"Error during calculating planet {calcPlanet.name}: {ex}");
-                            if (calcPlanet != GameMain.localPlanet && !hadData && calcPlanet.data != null) FreeScanData(calcPlanet);
-                            calcPlanet.scanned = false;
+                            // Report directly; DSP's main thread replaces its error string as it drains it.
+                            Bootstrap.Logger?.LogError($"Error scanning planet {calcPlanet.name}: {ex}");
+                        }
+                        finally
+                        {
+                            calcPlanet.scanning = false;
                             processing.Remove(calcPlanet);
                         }
-
-                        calcPlanet.scanning = false;
-                        // #233 belt-and-suspenders: if the generators were skipped because a
-                        // quit was in progress (backToMainMenu gate), do NOT commit the planet
-                        // as scanned - an empty scan marked scanned locks "no ore" into the UI.
-                        calcPlanet.scanned = scanSucceeded && (UIRoot.instance == null || !UIRoot.instance.backToMainMenu);
-                        if (processing.Contains(calcPlanet)) processing.Remove(calcPlanet);
                     }
                 }
 
@@ -167,14 +180,31 @@ namespace GalacticScale
 
         public static bool ScanPlanetGS(PlanetData calcPlanet)
         {
-            // Note: We don't use vanilla's GetUnloadedCopy method, as it will not get the correct GS2 
-            PlanetAlgorithm planetAlgorithm = Algorithm(calcPlanet);
+            var ui = UIRoot.instance;
+            if (calcPlanet == null || calcPlanet.loading || (!ReferenceEquals(ui, null) && ui.backToMainMenu)) return false;
 
+            if (calcPlanet.data != null || calcPlanet.loaded)
+            {
+                // The modeler owns live data. Only publish a summary if the birth data is complete.
+                if (!(calcPlanet.birthPoint.sqrMagnitude > 1e-8f)) return false;
+                if ((calcPlanet.veinGroups == null || calcPlanet.veinGroups.Length == 0) &&
+                    calcPlanet.data?.veinPool != null && calcPlanet.data.veinCursor > 0)
+                    calcPlanet.SummarizeVeinGroups();
+                if (calcPlanet.veinGroups == null || calcPlanet.veinGroups.Length == 0) return false;
+                return FinishScan(calcPlanet);
+            }
+
+            var planetAlgorithm = Algorithm(calcPlanet);
             if (planetAlgorithm == null || planetAlgorithm is NullAlgorithm) return false;
 
-            if (planetAlgorithm != null)
+            var previousAux = calcPlanet.aux;
+            var previousMods = calcPlanet.modData;
+            var previousGroups = calcPlanet.veinGroups;
+            var previousBirth = (calcPlanet.birthPoint, calcPlanet.birthResourcePoint0, calcPlanet.birthResourcePoint1);
+            var previousLand = calcPlanet.landPercent;
+            var succeeded = false;
+            try
             {
-                bool hadData = calcPlanet.data != null; 
                 bool isGS2PlanetAlgo = planetAlgorithm is GS2PlanetAlgorithm;
                 GS2.Log($"Scanning {calcPlanet.name}" + (isGS2PlanetAlgo ? " (GS)" : ""));
                 HighStopwatch highStopwatch = new HighStopwatch();
@@ -221,30 +251,35 @@ namespace GalacticScale
                     }
                 }
                 
-                // Clean up heavy data for non-local planets to prevent memory leak
-                // Only if we're not the local planet AND we didn't have data before
-                if (calcPlanet != GameMain.localPlanet && !hadData && calcPlanet.data != null)
-                {
-                    // Free the PlanetRawData we just created
-                    FreeScanData(calcPlanet);
-                }
-                GS2.Log($"Finished calculating planet {calcPlanet.name}");
-                calcPlanet.NotifyScanEnded();
-                return true;
+                succeeded = FinishScan(calcPlanet);
+                return succeeded;
             }
-
-            return false;
+            finally
+            {
+                if (!succeeded || calcPlanet != GameMain.localPlanet)
+                {
+                    calcPlanet.data?.Free();
+                    calcPlanet.data = null;
+                    if (calcPlanet.aux != previousAux) calcPlanet.aux?.Free();
+                    calcPlanet.aux = previousAux;
+                }
+                if (!succeeded)
+                {
+                    (calcPlanet.birthPoint, calcPlanet.birthResourcePoint0, calcPlanet.birthResourcePoint1) = previousBirth;
+                    calcPlanet.landPercent = previousLand;
+                    calcPlanet.modData = previousMods;
+                    calcPlanet.veinGroups = previousGroups;
+                }
+            }
         }
 
-        private static void FreeScanData(PlanetData planet)
+        private static bool FinishScan(PlanetData planet)
         {
-            planet.data.Free();
-            planet.data = null;
-            if (planet.aux != null)
-            {
-                planet.aux.Free();
-                planet.aux = null;
-            }
+            var ui = UIRoot.instance;
+            if ((!ReferenceEquals(ui, null) && ui.backToMainMenu) || !(planet.birthPoint.sqrMagnitude > 1e-8f) ||
+                planet.veinGroups == null || planet.veinGroups.Length == 0) return false;
+            planet.NotifyScanEnded();
+            return true;
         }
 
         private static void LogTerrainGenerationFailure(PlanetData planet, PlanetAlgorithm algorithm, Exception exception)

@@ -9,6 +9,7 @@ namespace GalacticScale
     {
         private const int PostFastTravelRecoveryTicks = 180;
         private const int SurfaceValidationIntervalTicks = 30;
+        private const int FlightSurfaceCheckIntervalTicks = 120;
         private static int postFastTravelRecoveryTicks;
         private static int surfaceValidationTicks;
         private static readonly HashSet<PlanetData> reportedSurfaceIssuePlanets = new();
@@ -31,9 +32,17 @@ namespace GalacticScale
             }
         }
 
+        [HarmonyPostfix, HarmonyPatch(typeof(GameData), "OnActivePlanetFactoryLoaded")]
+        private static void ValidateFactorySurface(PlanetData planet) => RestoreLocalPlanetSurface(planet);
+
+        private static bool IsModelingLayer(int layer) => layer == 30 || layer == 31;
+
         private static void RestoreLocalPlanetSurface(PlanetData planet, bool reportHealthy = false)
         {
-            if (planet == null || planet != GameMain.localPlanet || !planet.loaded || planet.type == EPlanetType.Gas) return;
+            if (planet == null || planet != GameMain.localPlanet || !planet.loaded || planet.loading ||
+                planet.factoryLoading) return;
+            var ui = UIRoot.instance?.uiGame;
+            if (ui?.starmap?.active == true || ui?.dysonEditor?.active == true) return;
 
             try
             {
@@ -45,7 +54,7 @@ namespace GalacticScale
                     return;
                 }
 
-                var repaired = 0;
+                var repaired = PatchOnUniverseSimulator.ReattachPlanet(GameMain.universeSimulator, GameMain.localStar, planet) ? 1 : 0;
                 var rendererCount = 0;
                 var enabledRenderers = 0;
                 var activeRenderers = 0;
@@ -53,6 +62,44 @@ namespace GalacticScale
                 var missingMeshes = 0;
                 var missingMaterials = 0;
                 var cameraHiddenRenderers = 0;
+                var meshes = planet.meshes;
+                var renderers = planet.meshRenderers;
+                var colliders = planet.meshColliders;
+                var meshFilters = (MeshFilter[])null;
+                var camera = Camera.main;
+                var simulator = planetObject.GetComponent<PlanetSimulator>();
+                var canShowTerrain = camera != null && (camera.cullingMask & (1 << 9)) != 0;
+                var reform = simulator?.reformRenderer;
+                var hiddenReform = planet.type != EPlanetType.Gas && canShowTerrain && planet.factoryLoaded && reform != null && IsModelingLayer(reform.gameObject.layer);
+                if (canShowTerrain && simulator != null && simulator.planetData == planet &&
+                    (IsModelingLayer(planetObject.layer) || IsModelingLayer(bodyObject.layer)))
+                {
+                    simulator.layerSet = false;
+                    simulator.SetLayers();
+                    // DSP assigns the local gas sphere to layer 4 when environmental damage is active.
+                    if (planet.type == EPlanetType.Gas && simulator.isLocal && simulator.sphereCollider != null &&
+                        GameMain.data?.gameDesc?.isEnvDamageMode == true)
+                        simulator.sphereCollider.gameObject.layer = 4;
+                    repaired++;
+                }
+                if (hiddenReform)
+                {
+                    reform.gameObject.layer = 9;
+                    reform.enabled = true;
+                    repaired++;
+                }
+                if (planet.type == EPlanetType.Gas || GameMain.mainPlayer?.movementState == EMovementState.Fly)
+                {
+                    // Only undo modeling layers in flight. DSP manages poses and colliders each tick.
+                    if (canShowTerrain && renderers != null)
+                        foreach (var surface in renderers)
+                            if (surface != null && IsModelingLayer(surface.gameObject.layer))
+                                surface.gameObject.layer = 9;
+                    var cloud = simulator?.cloudSimulator;
+                    if (cloud != null && camera != null && (camera.cullingMask & 1) != 0 && IsModelingLayer(cloud.gameObject.layer))
+                        cloud.gameObject.layer = 0;
+                    return;
+                }
                 if (!planetObject.activeSelf)
                 {
                     planetObject.SetActive(true);
@@ -64,12 +111,6 @@ namespace GalacticScale
                     repaired++;
                 }
 
-                var meshes = planet.meshes;
-                var renderers = planet.meshRenderers;
-                var colliders = planet.meshColliders;
-                var meshFilters = (MeshFilter[])null;
-                var camera = Camera.main;
-                var simulator = planetObject.GetComponent<PlanetSimulator>();
                 var count = Math.Max(meshes?.Length ?? 0, Math.Max(renderers?.Length ?? 0, colliders?.Length ?? 0));
 
                 for (var i = 0; i < count; i++)
@@ -166,6 +207,11 @@ namespace GalacticScale
                         }
                     }
 
+                    if (canShowTerrain && IsModelingLayer(renderer.gameObject.layer))
+                    {
+                        renderer.gameObject.layer = 9;
+                        repaired++;
+                    }
                     if (camera != null && (camera.cullingMask & (1 << renderer.gameObject.layer)) == 0)
                         cameraHiddenRenderers++;
                 }
@@ -209,11 +255,13 @@ namespace GalacticScale
             }
 
             var localPlanet = GameMain.localPlanet;
-            if (localPlanet == null || !localPlanet.loaded || player.movementState == EMovementState.Fly)
+            var checkInterval = localPlanet?.type == EPlanetType.Gas || player.movementState == EMovementState.Fly
+                ? FlightSurfaceCheckIntervalTicks : SurfaceValidationIntervalTicks;
+            if (localPlanet == null || !localPlanet.loaded)
             {
                 surfaceValidationTicks = 0;
             }
-            else if (++surfaceValidationTicks >= SurfaceValidationIntervalTicks)
+            else if (++surfaceValidationTicks >= checkInterval)
             {
                 surfaceValidationTicks = 0;
                 RestoreLocalPlanetSurface(localPlanet);

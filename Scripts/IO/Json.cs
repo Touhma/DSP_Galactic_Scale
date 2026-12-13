@@ -118,20 +118,13 @@ namespace GalacticScale
                 return false;
             }
 
-            Log("Parsing JSON");
-            var data = fsJsonParser.Parse(json);
-            if (resetSettings) GSSettings.Reset(GSSettings.Seed);
-
-            var serializer = new fsSerializer();
-            GSSettings.Stars.Clear();
-            Log("Initializing ThemeLibrary");
-            GSSettings.ThemeLibrary = ThemeLibrary.Vanilla();
-            GSSettings.GalaxyParams = new GSGalaxyParams();
-            var result = GSSettings.Instance;
-            Log("Trying To Deserialize JSON");
-            serializer.TryDeserialize(data, ref result);
-            LogJson(result.galaxyParams);
-            Log("End");
+            var parsed = fsJsonParser.Parse(json, out var data);
+            string error = null;
+            if (parsed.Failed || !GSSettings.TryLoadSettings(data, resetSettings, out error))
+            {
+                Error($"Could not read galaxy settings from {path}: {error ?? parsed.FormattedMessages}");
+                return false;
+            }
             return true;
         }
 
@@ -157,7 +150,7 @@ namespace GalacticScale
 
         public static void DumpException(Exception e)
         {
-            Error($"{e.Message} {GetCaller(1)} {GetCaller(2)} {GetCaller(3)} {GetCaller(4)} {GetCaller(5)}");
+            Error(e.ToString());
             var path = Path.Combine(AssemblyPath, "ErrorLog");
             if (!Directory.Exists(path)) Directory.CreateDirectory(path);
 
