@@ -137,7 +137,10 @@ namespace GalacticScale
         {
         }
 
-        public GSTheme(string name, string displayName, string baseName = null)
+        public GSTheme(string name, string displayName, string baseName = null) : this(name, displayName, baseName, false) { }
+
+        // Generator-owned variants call Init before publishing their materials.
+        internal GSTheme(string name, string displayName, string baseName, bool initializeMaterialsLater)
         {
             DisplayName = displayName;
             Name = name;
@@ -145,7 +148,7 @@ namespace GalacticScale
             {
                 BaseName = baseName;
                 // GS2.Log("About to Copy From");
-                CopyFrom(baseTheme);
+                CopySettingsAndAssets(baseTheme, initializeMaterialsLater);
             }
             else if (baseName != null)
             {
@@ -393,7 +396,12 @@ namespace GalacticScale
         ///     Initialise this theme from another theme's data.
         /// </summary>
         /// <param name="baseTheme"></param>
-        public void CopyFrom(GSTheme baseTheme)
+        public void CopyFrom(GSTheme baseTheme) => CopySettingsAndAssets(baseTheme, false);
+
+        private AmbientDesc inheritedAmbient;
+        private bool needsAmbientFallback;
+
+        internal void CopySettingsAndAssets(GSTheme baseTheme, bool initializeMaterialsLater)
         {
             //GS2.Log("Copying from " + baseTheme.Name);
             if (!baseTheme.initialized) baseTheme.InitMaterials();
@@ -428,6 +436,8 @@ namespace GalacticScale
             minimapMaterial = baseTheme.minimapMaterial.Clone();
             thumbMaterial = baseTheme.thumbMaterial.Clone();
             oceanMaterial = baseTheme.oceanMaterial.Clone();
+            cloudMaterial = baseTheme.cloudMaterial.Clone();
+            nephogramMaterial = baseTheme.nephogramMaterial.Clone();
             VeinSpot = (int[])baseTheme.VeinSpot.Clone();
             VeinCount = (float[])baseTheme.VeinCount.Clone();
             VeinOpacity = (float[])baseTheme.VeinOpacity.Clone();
@@ -445,14 +455,26 @@ namespace GalacticScale
             SFXPath = baseTheme.SFXPath;
             SFXVolume = baseTheme.SFXVolume;
             CullingRadius = baseTheme.CullingRadius;
-            terrainMat = baseTheme.terrainMat != null ? Object.Instantiate(baseTheme.terrainMat) : null;
-            oceanMat = baseTheme.oceanMat != null ? Object.Instantiate(baseTheme.oceanMat) : null;
-            atmosMat = baseTheme.atmosMat != null ? Object.Instantiate(baseTheme.atmosMat) : null;
-            nephogramMat = baseTheme.nephogramMat != null ? Object.Instantiate(baseTheme.nephogramMat) : null;
-            cloudMat = baseTheme.cloudMat != null ? Object.Instantiate(baseTheme.cloudMat) : null;
-            thumbMat = baseTheme.thumbMat != null ? Object.Instantiate(baseTheme.thumbMat) : null;
-            minimapMat = baseTheme.minimapMat != null ? Object.Instantiate(baseTheme.minimapMat) : null;
-            ambientDesc = baseTheme.ambientDesc != null ? Object.Instantiate(baseTheme.ambientDesc) : null;
+            needsAmbientFallback = initializeMaterialsLater;
+            if (initializeMaterialsLater)
+            {
+                // InitMaterials rebuilds all seven materials from their settings. Preserve the
+                // donor descriptor in case the variant has no ambient resource of its own.
+                inheritedAmbient = baseTheme.ambientDesc;
+                ambientDesc = null;
+            }
+            else
+            {
+                terrainMat = baseTheme.terrainMat != null ? Object.Instantiate(baseTheme.terrainMat) : null;
+                oceanMat = baseTheme.oceanMat != null ? Object.Instantiate(baseTheme.oceanMat) : null;
+                atmosMat = baseTheme.atmosMat != null ? Object.Instantiate(baseTheme.atmosMat) : null;
+                nephogramMat = baseTheme.nephogramMat != null ? Object.Instantiate(baseTheme.nephogramMat) : null;
+                cloudMat = baseTheme.cloudMat != null ? Object.Instantiate(baseTheme.cloudMat) : null;
+                thumbMat = baseTheme.thumbMat != null ? Object.Instantiate(baseTheme.thumbMat) : null;
+                minimapMat = baseTheme.minimapMat != null ? Object.Instantiate(baseTheme.minimapMat) : null;
+                ambientDesc = baseTheme.ambientDesc != null ? Object.Instantiate(baseTheme.ambientDesc) : null;
+                inheritedAmbient = null;
+            }
 
             //GS2.Warn($"Ambient Desc for {Name} {Utils.AddressHelper.GetAddress(ambientDesc)} {Utils.AddressHelper.GetAddress(baseTheme.ambientDesc)}");
             ambientSfx = baseTheme.ambientSfx != null ? Object.Instantiate(baseTheme.ambientSfx) : null;
@@ -471,7 +493,7 @@ namespace GalacticScale
                 //GS2.Warn($"AmbientSettings for {Name} {Utils.AddressHelper.GetAddress(AmbientSettings)} {Utils.AddressHelper.GetAddress(baseTheme.AmbientSettings)}");
             }
 
-            if (ambientDesc == null)
+            if (!initializeMaterialsLater && ambientDesc == null)
             {
                 ambientDesc = CommonUtils.ResourcesLoadArray<AmbientDesc>("Universe/Materials/Planets/Ocean 1/" + "ambient", "{0}-{1}", true)[0];
 
@@ -484,13 +506,15 @@ namespace GalacticScale
             }
         }
 
-        public GSTheme Clone()
+        public GSTheme Clone() => CloneForGeneration(false);
+
+        internal GSTheme CloneForGeneration(bool initializeMaterialsLater)
         {
             var clone = new GSTheme();
             //GS2.Log($"Clone Address:{ Utils.AddressHelper.GetAddress(clone)} OriginalAddress: { Utils.AddressHelper.GetAddress(this)}");
             clone.Name = Name;
             clone.DisplayName = DisplayName;
-            clone.CopyFrom(this);
+            clone.CopySettingsAndAssets(this, initializeMaterialsLater);
             //GS2.Log($"Clone Address:{ Utils.AddressHelper.GetAddress(clone)} OriginalAddress: { Utils.AddressHelper.GetAddress(this)}");
             return clone;
         }
@@ -632,7 +656,7 @@ namespace GalacticScale
                     //GS2.Log("Failed to Create Material|" + Name);
                     //material = Resources.Load<Material>(MaterialPath + materialType);
                     var matArray = Utils.ResourcesLoadArray<Material>(MaterialPath + materialType, "{0}-{1}", true);
-                    if (matArray != null) material = matArray[0];
+                    if (matArray != null) material = Object.Instantiate(matArray[0]);
                     else material = null;
                 }
             }
@@ -645,7 +669,7 @@ namespace GalacticScale
                     GS2.Error("Copyfrom Parameter for Theme Material cannot be parsed. Please ensure it is in the format ThemeName.terrainMat etc");
                     // material = Resources.Load<Material>(MaterialPath + materialType);
                     var matArray = Utils.ResourcesLoadArray<Material>(MaterialPath + materialType, "{0}-{1}", true);
-                    if (matArray != null) material = matArray[0];
+                    if (matArray != null) material = Object.Instantiate(matArray[0]);
                     else material = null;
                 }
                 else
@@ -735,6 +759,11 @@ namespace GalacticScale
                 }
             }
 
+            if (needsAmbientFallback && ambientDesc == null)
+                ambientDesc = inheritedAmbient != null ? Object.Instantiate(inheritedAmbient) :
+                    CommonUtils.ResourcesLoadArray<AmbientDesc>("Universe/Materials/Planets/Ocean 1/ambient", "{0}-{1}", true)?[0];
+            inheritedAmbient = null;
+            needsAmbientFallback = false;
             initialized = true;
             // GS2.Log("About to process tints for "+Name);
             ProcessTints();
@@ -822,9 +851,11 @@ namespace GalacticScale
             if (atmosphereMaterial.Tint != new Color()) TintAtmosphere(atmosphereMaterial.Tint);
             //TODO
             //if (lowTint != new Color()) lowMat = TintMaterial(lowMat, lowTint); //This doesn't appear to exist in any theme?
-            if (thumbMaterial.Tint != new Color()) thumbMat = TintMaterial(thumbMat, thumbMaterial.Tint);
+            if (thumbMat != null && thumbMaterial.Tint != new Color() && !thumbMat.color.Equals(thumbMaterial.Tint))
+                thumbMat = TintMaterial(thumbMat, thumbMaterial.Tint);
 
-            if (minimapMaterial.Tint != new Color()) minimapMat = TintMaterial(minimapMat, minimapMaterial.Tint);
+            if (minimapMat != null && minimapMaterial.Tint != new Color() && !minimapMat.color.Equals(minimapMaterial.Tint))
+                minimapMat = TintMaterial(minimapMat, minimapMaterial.Tint);
         }
         //public void Monkey(Color c)
         //{

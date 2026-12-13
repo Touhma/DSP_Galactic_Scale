@@ -1,3 +1,23 @@
+## 2.81.7
+
+### Changes by Darkenb:
+
+**Bugfixes**
+
+- Planet surfaces that disappear after travel can now recover without reloading, including gas giants and planets viewed in flight. Checks resume after closing the starmap or Dyson editor.
+- Blueprint foundations now flatten the same area as the manual brush on small and large planets.
+- Galaxy previews wait for you to release a slider before rebuilding. Clicking a settings UI element on the galaxy preview no longer selects a star behind it.
+- Changing galaxy settings cancels pending scans from the previous preview.
+- Repeated galaxy previews create fewer duplicate theme materials and reflection maps in memory.
+- Galactic Scale errors now include more detail in the game's log.
+
+### Changes by Devious:
+
+**Bugfixes**
+
+- Fixed an issue that made Dark Fog base cores way higher than they should be. This only affects newly generated base cores to avoid causing save issues.
+- Loading a save now stops if its selected Galactic Scale settings file is unreadable or invalid.
+
 ## 2.81.6
 
 ### Changes by Devious:

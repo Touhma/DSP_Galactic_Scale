@@ -24,7 +24,7 @@ namespace GalacticScale
                 for (var i = 0; i < __instance.factory.enemyCursor; i++)
                 {
                     var e = __instance.factory.enemyPool[i];
-                    if (e.id == 0)
+                    if (e.id == 0 || !e.dynamic)
                     {
                         continue;
                     }

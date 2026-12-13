@@ -13,7 +13,8 @@ namespace GalacticScale.Generators
             var newLibrary = new ThemeLibrary();
             foreach (var v in ThemeLibrary.Vanilla())
             {
-                var clone = v.Value.Clone();
+                var rocky = v.Value.PlanetType != EPlanetType.Gas && v.Value.PlanetType != EPlanetType.Ocean;
+                var clone = v.Value.CloneForGeneration(initializeMaterialsLater: rocky);
                 //GS2.Log("Adding Theme " + clone.Name + " themeCount:" + newLibrary.Count);
                 newLibrary.Add(v.Key, clone);
             }
@@ -44,7 +45,7 @@ namespace GalacticScale.Generators
                 if (theme.PlanetType != EPlanetType.Gas && theme.PlanetType != EPlanetType.Ocean)
                 {
                     //For rocky worlds
-                    var smolTheme = theme.Clone();
+                    var smolTheme = theme.CloneForGeneration(initializeMaterialsLater: theme.PlanetType == EPlanetType.Vocano);
                     smolTheme.DisplayName = theme.DisplayName;
                     if (smolTheme.DisplayName.Length > 3 && smolTheme.DisplayName.Substring(smolTheme.DisplayName.Length - 3) == "sol")
                     {
@@ -86,12 +87,12 @@ namespace GalacticScale.Generators
         public static void InitThemes()
         {
             cometThemes.Clear();
-            var sulfursea = new GSTheme("SulfurSea", "Sulfurous Sea".Translate(), "OceanWorld");
-            var giganticforest = new GSTheme("GiganticForest", "Gigantic Forest".Translate(), "OceanicJungle");
-            var moltenworld = new GSTheme("MoltenWorld", "Molten World".Translate(), "Lava");
-            var redforest = new GSTheme("RedForest", "Red Forest".Translate(), "OceanicJungle");
-            var beach = new GSTheme("Beach", "Beach".Translate(), "OceanWorld");
-            var pandora = new GSTheme("Pandora", "Pandora".Translate(), "PandoraSwamp");
+            var sulfursea = new GSTheme("SulfurSea", "Sulfurous Sea".Translate(), "OceanWorld", initializeMaterialsLater: true);
+            var giganticforest = new GSTheme("GiganticForest", "Gigantic Forest".Translate(), "OceanicJungle", initializeMaterialsLater: true);
+            var moltenworld = new GSTheme("MoltenWorld", "Molten World".Translate(), "Lava", initializeMaterialsLater: true);
+            var redforest = new GSTheme("RedForest", "Red Forest".Translate(), "OceanicJungle", initializeMaterialsLater: true);
+            var beach = new GSTheme("Beach", "Beach".Translate(), "OceanWorld", initializeMaterialsLater: true);
+            var pandora = new GSTheme("Pandora", "Pandora".Translate(), "PandoraSwamp", initializeMaterialsLater: true);
             Themes.Mediterranean.InitMaterials();
             Themes.OceanicJungle.InitMaterials();
             Themes.PandoraSwamp.InitMaterials();
@@ -261,7 +262,7 @@ namespace GalacticScale.Generators
             beach.Process();
 
             //GS2.Log("Creating Themes");
-            var oiler = new GSTheme("OilGiant", "SpaceWhale Excrement".Translate(), "IceGiant");
+            var oiler = new GSTheme("OilGiant", "SpaceWhale Excrement".Translate(), "IceGiant", initializeMaterialsLater: true);
             oiler.terrainMaterial.Tint = new Color(0.3f, 0.3f, 0.3f, 1f);
             oiler.atmosphereMaterial.Tint = new Color(0.72f, 0.58f, 0.42f, 0.35f);
             oiler.thumbMaterial.Tint = new Color(0.01f, 0.005f, 0f, 0.001f);
@@ -277,7 +278,7 @@ namespace GalacticScale.Generators
             oiler.Process();
             //GS2.Log("Oiler Processed");
 
-            var obsidian = new GSTheme("Obsidian", "Obsidian".Translate(), "IceGelisol");
+            var obsidian = new GSTheme("Obsidian", "Obsidian".Translate(), "IceGelisol", initializeMaterialsLater: true);
 
             // obsidian.oceanMaterial.Tint = new Color(0.005f, 0.005f, 0.005f, 1f);
             obsidian.atmosphereMaterial.Tint = Color.black;
@@ -326,7 +327,7 @@ namespace GalacticScale.Generators
             obsidian.Temperature = 2f;
             obsidian.Process();
 
-            var hotObsidian = new GSTheme("HotObsidian", "Hot Obsidian".Translate(), "Obsidian");
+            var hotObsidian = new GSTheme("HotObsidian", "Hot Obsidian".Translate(), "Obsidian", initializeMaterialsLater: true);
             hotObsidian.MaxRadius = 40;
             hotObsidian.MinRadius = 5;
             hotObsidian.terrainMaterial.Tint = new Color(0.2f, 0.05f, 0.05f, 1);
@@ -335,7 +336,7 @@ namespace GalacticScale.Generators
             hotObsidian.Process();
 
             //GS2.Log("About to Process redIce");
-            var iceMalusol = new GSTheme("IceMalusol", "Ice Malusol".Translate(), "IceGelisol");
+            var iceMalusol = new GSTheme("IceMalusol", "Ice Malusol".Translate(), "IceGelisol", initializeMaterialsLater: true);
             iceMalusol.Temperature = -3;
             iceMalusol.terrainMaterial.Textures.Add("_BioTex0A", "GS2|red-ice");
             iceMalusol.terrainMaterial.Textures.Add("_BioTex1A", "GS2|grey-rock");
@@ -354,7 +355,7 @@ namespace GalacticScale.Generators
             };
             iceMalusol.MinRadius = 50;
             iceMalusol.Process();
-            var iceMalusmol = new GSTheme("IceMalusmol", "Ice Malusmol".Translate(), "IceMalusol");
+            var iceMalusmol = new GSTheme("IceMalusmol", "Ice Malusmol".Translate(), "IceMalusol", initializeMaterialsLater: true);
             iceMalusmol.MaxRadius = 40;
             iceMalusmol.MinRadius = 5;
 
@@ -362,7 +363,7 @@ namespace GalacticScale.Generators
             iceMalusmol.CustomGeneration = true;
             iceMalusmol.atmosphereMaterial.Params["_Intensity"] = 0f;
             iceMalusmol.Process();
-            var acidGreenhouse = new GSTheme("AcidGreenhouse", "Acid Greenhouse".Translate(), "VolcanicAsh");
+            var acidGreenhouse = new GSTheme("AcidGreenhouse", "Acid Greenhouse".Translate(), "VolcanicAsh", initializeMaterialsLater: true);
             acidGreenhouse.atmosphereMaterial.Tint = new Color(0.5f, 0.4f, 0.0f, 0.8f);
             acidGreenhouse.atmosphereMaterial.Params = new Dictionary<string, float>
             {
@@ -425,7 +426,7 @@ namespace GalacticScale.Generators
             acidGreenhouse.ThemeType = EThemeType.Planet;
             acidGreenhouse.Process();
 
-            var barrenSatellite = new GSTheme("BarrenSatellite", "Barren Satellite".Translate(), "Barren");
+            var barrenSatellite = new GSTheme("BarrenSatellite", "Barren Satellite".Translate(), "Barren", initializeMaterialsLater: true);
             barrenSatellite.VegeSettings.Group1 = new List<string>
             {
                 "Stone1", "Stone2", "Stone3", "Stone4", "Stone5", "Stone6", "Stone7", "Stone8", "Stone9", "Stone10",
@@ -453,7 +454,7 @@ namespace GalacticScale.Generators
             barrenSatellite.atmosphereMaterial.Params["_Intensity"] = 0f;
             barrenSatellite.Process();
 
-            var dwarf = new GSTheme("DwarfPlanet", "Dwarf Planet".Translate(), "Barren");
+            var dwarf = new GSTheme("DwarfPlanet", "Dwarf Planet".Translate(), "Barren", initializeMaterialsLater: true);
             dwarf.Algo = 3;
             dwarf.CustomGeneration = true;
             dwarf.Temperature = 0;
@@ -480,7 +481,7 @@ namespace GalacticScale.Generators
             dwarf.Wind = 0f;
             dwarf.ThemeType = EThemeType.Planet;
             dwarf.Process();
-            var comet = new GSTheme("Comet", "Comet".Translate(), "IceGelisol");
+            var comet = new GSTheme("Comet", "Comet".Translate(), "IceGelisol", initializeMaterialsLater: true);
             comet.Algo = 2;
             comet.CustomGeneration = true;
             comet.MinRadius = 20;
@@ -505,21 +506,21 @@ namespace GalacticScale.Generators
             comet.Process();
             for (var c = 11; c <= 14; c++)
             {
-                var cometVariant = new GSTheme($"Comet{c}", "Comet", "Comet");
+                var cometVariant = new GSTheme($"Comet{c}", "Comet", "Comet", initializeMaterialsLater: true);
                 cometVariant.VeinSettings.VeinTypes.Clear();
                 cometVariant.VeinSettings.VeinTypes.Add(GSVeinType.Generate((EVeinType)c, 2, 4, 1, 2, 8, 14, false));
                 cometThemes.Add(cometVariant);
                 cometVariant.Process();
             }
 
-            var center = new GSTheme("Center", " ", "Barren");
+            var center = new GSTheme("Center", " ", "Barren", initializeMaterialsLater: true);
             center.PlanetType = EPlanetType.Gas;
             center.atmosphereMaterial.Tint = Color.black;
             center.thumbMaterial.Tint = Color.black;
             center.ThemeType = EThemeType.Private;
             center.Process();
 
-            var hotGas = new GSTheme("Inferno", "Infernal Gas Giant".Translate(), "GasGiant");
+            var hotGas = new GSTheme("Inferno", "Infernal Gas Giant".Translate(), "GasGiant", initializeMaterialsLater: true);
 
             hotGas.terrainMaterial.Tint = new Color(1, 0.8f, 0.1f);
             hotGas.Temperature = 4f;

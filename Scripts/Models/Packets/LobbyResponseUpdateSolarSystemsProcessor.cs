@@ -13,28 +13,18 @@ namespace NebulaCompatibility
         {
             if (IsHost) return;
 
-            var gameDesc = UIRoot.instance.galaxySelect.gameDesc;
-            var galaxyData = UIRoot.instance.galaxySelect.starmap.galaxyData;
-
-            if (galaxyData == null)
+            lock (PlanetModelingManager.planetProcessingLock)
             {
-                galaxyData = GS2.Vanilla ? UniverseGen.CreateGalaxy(gameDesc) : GS2.ProcessGalaxy(gameDesc, true);
-
-                UIRoot.instance.galaxySelect.starmap.galaxyData = galaxyData;
-            }
-
-            using (var ms = new MemoryStream(packet.GSSettings))
-            {
+                Modeler.CancelPendingScans();
+                using var ms = new MemoryStream(packet.GSSettings);
                 using var r = new BinaryReader(ms);
-                GSSettings.FromString(r.ReadString());
+                if (!GSSettings.FromString(r.ReadString())) return;
+                GSSettings.lobbyReceivedUpdateValues = true;
+                UIRoot.instance.galaxySelect.SetStarmapGalaxy();
             }
-
-            GSSettings.lobbyReceivedUpdateValues = true;
-
-            UIRoot.instance.galaxySelect.SetStarmapGalaxy();
 
             // Old galaxyData is free in SetStarmapGalaxy(), so we need to reassign again
-            galaxyData = UIRoot.instance.galaxySelect.starmap.galaxyData;
+            var galaxyData = UIRoot.instance.galaxySelect.starmap.galaxyData;
             for (var i = 0; i < packet.Names.Length; i++)
             {
                 GS2.Warn($"{packet.Names[i]} {packet.StarIds[i]} {packet.PlanetIds[i]}");

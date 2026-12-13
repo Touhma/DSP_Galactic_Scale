@@ -7,25 +7,24 @@ namespace GalacticScale
         [HarmonyPrefix, HarmonyPatch(typeof(PlanetData), nameof(PlanetData.SummarizeVeinGroups))]
         public static bool CalculateVeinGroups(PlanetData __instance)
         {
-            if (__instance.runtimeVeinGroups == null)
+            // The game summarizes an existing raw vein pool directly, including during scans.
+            if (__instance.data == null && __instance.runtimeVeinGroups == null)
             {
-                bool hadData = __instance.data != null;
-                
-                PlanetModelingManager.Algorithm(__instance).GenerateVeins();
-                
-                // Clean up heavy data for non-local planets to prevent memory leak
-                // Only if we're not the local planet AND we didn't have data before
-                if (__instance != GameMain.localPlanet && !hadData && __instance.data != null)
+                var previousAux = __instance.aux;
+                try
                 {
-                    // Free the PlanetRawData we just created
-                    __instance.data.Free();
-                    __instance.data = null;
-                    
-                    // Free aux data too
-                    if (__instance.aux != null)
+                    PlanetModelingManager.Algorithm(__instance).GenerateVeins();
+                    if (__instance.data != null && __instance.veinGroups == null)
+                        __instance.SummarizeVeinGroups();
+                }
+                finally
+                {
+                    if (__instance != GameMain.localPlanet)
                     {
-                        __instance.aux.Free();
-                        __instance.aux = null;
+                        __instance.data?.Free();
+                        __instance.data = null;
+                        if (__instance.aux != previousAux) __instance.aux?.Free();
+                        __instance.aux = previousAux;
                     }
                 }
             }

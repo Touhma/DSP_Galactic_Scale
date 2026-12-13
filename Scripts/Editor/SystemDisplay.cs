@@ -1,8 +1,10 @@
+using System.Collections.Generic;
 using System.Linq;
 using System.Security.Cryptography;
 using NGPT;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.EventSystems;
 
 namespace GalacticScale
 {
@@ -17,6 +19,27 @@ namespace GalacticScale
         public static Button startButton;
         public static Button backButton;
         private static bool deBounce;
+        private static readonly List<RaycastResult> pointerHits = new();
+        private static EventSystem pointerEvents;
+        private static PointerEventData pointer;
+
+        private static bool PressOnControl()
+        {
+            var events = EventSystem.current;
+            if (events == null) return false;
+            if (events != pointerEvents)
+            {
+                pointerEvents = events;
+                pointer = new PointerEventData(events);
+            }
+            pointer.Reset();
+            pointer.position = Input.mousePosition;
+            pointerHits.Clear();
+            events.RaycastAll(pointer, pointerHits);
+            foreach (var hit in pointerHits)
+                if (hit.gameObject.GetComponentInParent<Selectable>() != null) return true;
+            return false;
+        }
         private static readonly int CustomBirthStar = -1;
         public static bool inGalaxySelect;
         private static GameObject galaxySelectRightGroup;
@@ -191,6 +214,7 @@ namespace GalacticScale
 
             if (deBounce) return;
             deBounce = true;
+            if (PressOnControl()) return;
             var starIndex = -1;
             var clickTolerance = GS2.Config.VirtualStarmapClickTolerance;
             for (var i = 0; i < starmap.starPool.Count; ++i)
@@ -248,9 +272,10 @@ namespace GalacticScale
 
         private static void OnRandomClick(UIGalaxySelect instance)
         {
-            Modeler.Reset();
+            lock (PlanetModelingManager.planetProcessingLock) Modeler.CancelPendingScans();
             Bootstrap.WaitUntil(() => Modeler.Idle, () =>
             {
+                if (!instance.active) return;
                 if (instance.gameDesc == null)
                 {
                     GS2.Warn("Cannot randomize the galaxy seed because the game description is missing.");
@@ -446,8 +471,20 @@ namespace GalacticScale
         private static void RegenerateGalaxyWithNewBirthStar(UIVirtualStarmap starmap, StarData starData)
         {
             GS2.Log($"Regenerating galaxy with new birthstar:{starData.name} id:{starData.id} index:{starData.index}");
-            GS2.ActiveGenerator.Generate(GSSettings.StarCount, starData);
-            starmap.galaxyData = GS2.ProcessGalaxy(GS2.gameDesc, true);
+            lock (PlanetModelingManager.planetProcessingLock)
+            {
+                Modeler.CancelPendingScans();
+                GS2.ActiveGenerator.Generate(GSSettings.StarCount, starData);
+                var oldGalaxy = starmap.galaxyData;
+                var galaxy = GS2.ProcessGalaxy(GS2.gameDesc, true);
+                if (galaxy == null) return;
+                starmap.galaxyData = galaxy;
+                if (oldGalaxy != null && oldGalaxy != galaxy)
+                {
+                    oldGalaxy.Free();
+                    PatchOnUIGalaxySelect.RetiredPreview(UIRoot.instance.galaxySelect);
+                }
+            }
             starmap.OnGalaxyDataReset();
         }
 

@@ -24,13 +24,11 @@ namespace GalacticScale
             Warn("Import");
 
             Log("Importing from Save.");
-            if (!preview) GSSettings.Reset(0);
-            var serializer = new fsSerializer();
             var position = r.BaseStream.Position;
             Warn($"Initial Stream Position:{position}");
             var version = "2";
             var json = "";
-            // var isVanilla = true;
+            var hasLegacyVersion = false;
             fsData data2 = null;
             var parseResult = fsResult.Fail("DSV contains no legacy GalacticScale settings.");
             try
@@ -38,6 +36,7 @@ namespace GalacticScale
                 version = ReadLegacySaveString(r, 32);
                 if (version == "2" || System.Version.TryParse(version, out _))
                 {
+                    hasLegacyVersion = true;
                     json = ReadLegacySaveString(r, int.MaxValue);
                     parseResult = fsJsonParser.Parse(json, out data2);
                     if (parseResult.Succeeded && (!data2.IsDictionary ||
@@ -55,8 +54,11 @@ namespace GalacticScale
                 Warn(parseResult.FormattedMessages);
                 r.BaseStream.Position = position;
                 if (preview) return true;
-                if (LoadPath == "" || !File.Exists(LoadPath)) // Must be a vanilla save?
+                if (LoadPath == "")
                 {
+                    if (hasLegacyVersion)
+                        throw new InvalidDataException("Unreadable embedded Galactic Scale settings: " + parseResult.FormattedMessages);
+                    GSSettings.Reset(0);
                     ActiveGenerator = GetGeneratorByID("space.customizing.generators.vanilla");
                     return false;
                 }
@@ -66,35 +68,14 @@ namespace GalacticScale
             Warn($"Input file : {LoadPath}");
             Warn($"After Parse, Stream Position:{r.BaseStream.Position}");
             if (preview) return true;
-            var result = new GSSettings(0);
             if (LoadPath != "")
             {
-                Warn($"*** Loading Settings From {LoadPath}");
-                LoadSettingsFromJson(LoadPath);
-                Warn($"StarCount : {GSSettings.StarCount}");
+                if (!LoadSettingsFromJson(LoadPath, resetSettings: true))
+                    throw new InvalidDataException($"Could not load Galactic Scale settings from {LoadPath}.");
             }
-            else
+            else if (!GSSettings.TryLoadSettings(data2, true, out var error))
             {
-                try
-                {
-                    var deserialize = serializer.TryDeserialize(data2, ref result);
-                    if (deserialize.Failed)
-                    {
-                        Warn("Deserialize Failed");
-                        if (LoadPath == "") r.BaseStream.Position = position;
-                        if (LoadPath == "") ActiveGenerator = GetGeneratorByID("space.customizing.generators.vanilla");
-                        Warn($"After Deserialize Stream Position:{r.BaseStream.Position}");
-                        if (LoadPath == "") return false;
-                    }
-                    else
-                    {
-                        GSSettings.Instance = result;
-                    }
-                }
-                catch (Exception e)
-                {
-                    Warn($"{e.Message}");
-                }
+                throw new InvalidDataException("Invalid embedded Galactic Scale settings: " + error);
             }
 
             Warn($"StarCount2 : {GSSettings.StarCount}");

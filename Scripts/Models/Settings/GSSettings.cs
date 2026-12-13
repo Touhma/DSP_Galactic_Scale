@@ -257,18 +257,67 @@ namespace GalacticScale
 
         public static bool FromString(string json)
         {
-            Reset(0);
-            GS2.Warn("Loading Data From External String");
-            var serializer = new fsSerializer();
-            var result = Instance;
-            var data2 = fsJsonParser.Parse(json);
-            var success = serializer.TryDeserialize(data2, ref result).Succeeded;
-            if (result.version != Instance.version)
-                GS2.Warn("Version mismatch: " + Instance.version + " trying to load " + result.version + " savedata");
-            Instance = result;
+            var parsed = fsJsonParser.Parse(json, out var data);
+            string error = null;
+            if (parsed.Failed || !TryLoadSettings(data, true, out error))
+            {
+                GS2.Warn(parsed.Failed ? parsed.FormattedMessages : error);
+                return false;
+            }
             Instance.imported = true;
-            GS2.Warn("Loaded Data From External String");
-            return success;
+            return true;
+        }
+
+        internal static bool TryLoadSettings(fsData data, bool resetSettings, out string error)
+        {
+            if (data == null || !data.IsDictionary)
+            {
+                error = "Expected a Galactic Scale settings object.";
+                return false;
+            }
+            // Theme and birth-planet converters resolve references through the current singleton.
+            // Give them a candidate galaxy and restore the previous context if conversion fails.
+            lock (PlanetModelingManager.planetProcessingLock)
+            {
+                var previous = Instance;
+                var previousBirth = (birthPlanet, birthStar, birthPlanetId, birthPlanetName, BirthIron, BirthCopper);
+                var committed = false;
+                try
+                {
+                    var candidate = new GSSettings(Seed);
+                    Instance = candidate;
+                    birthPlanet = null;
+                    birthStar = null;
+                    birthPlanetId = -1;
+                    birthPlanetName = null;
+                    var conversion = new fsSerializer().TryDeserialize(data, ref candidate);
+                    if (conversion.Failed || conversion.HasWarnings || candidate?.stars == null || candidate.stars.Count == 0 ||
+                        candidate.stars.Exists(star => star?.Planets == null || star.Planets.Exists(planet => planet == null)) ||
+                        candidate.themeLibrary == null || candidate.galaxyParams == null)
+                    {
+                        error = conversion.Failed || conversion.HasWarnings ? conversion.FormattedMessages : "Incomplete Galactic Scale galaxy settings.";
+                        return false;
+                    }
+                    Modeler.CancelPendingScans();
+                    if (resetSettings)
+                    {
+                        GS2.gsStars.Clear();
+                        GS2.gsPlanets.Clear();
+                    }
+                    Instance = candidate;
+                    committed = true;
+                    error = null;
+                    return true;
+                }
+                finally
+                {
+                    if (!committed)
+                    {
+                        Instance = previous;
+                        (birthPlanet, birthStar, birthPlanetId, birthPlanetName, BirthIron, BirthCopper) = previousBirth;
+                    }
+                }
+            }
         }
 
         public static void Reset(int seed)
