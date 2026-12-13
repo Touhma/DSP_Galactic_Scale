@@ -6,12 +6,27 @@ namespace GalacticScale
     {
         public static void SetPlanetTheme(PlanetData planet, GSPlanet gsPlanet)
         {
+            SetPlanetTheme(planet, gsPlanet, ResolvePlanetTheme(gsPlanet));
+        }
+
+        private static GSTheme ResolvePlanetTheme(GSPlanet gsPlanet)
+        {
+            var theme = gsPlanet.GsTheme;
+            if (theme != null) return theme;
+
+            var fallback = gsPlanet.Scale == 10f ? Themes.Gas : Themes.Mediterranean;
+            Warn($"Planet '{gsPlanet.Name}' has no theme. Using '{fallback.Name}'.");
+            gsPlanet.Theme = fallback.Name;
+            return gsPlanet.GsTheme ?? fallback;
+        }
+
+        private static void SetPlanetTheme(PlanetData planet, GSPlanet gsPlanet, GSTheme gsTheme)
+        {
             //Log("Start|" + gsPlanet.Name);
             // var highStopwatch = new HighStopwatch();                                highStopwatch.Begin();
 
 
             var seed = 0;
-            var gsTheme = GSSettings.ThemeLibrary.Find(gsPlanet.Theme);
             // Log($"Finding Theme {gsTheme.Name} took {highStopwatch.duration:F5} s\r\n");highStopwatch.Begin();
             // var ThemeID = gsTheme.UpdateThemeProtoSet();
             var ThemeID = gsTheme.AddToThemeProtoSet();
@@ -25,8 +40,7 @@ namespace GalacticScale
             planet.theme = ThemeID;
 
 
-            var themeProto = LDB.themes.Select(ThemeID);
-            Log(gsPlanet.GsTheme.DisplayName + " " + themeProto.EigenBit.ToString() + " " +  planet.briefString);
+            Log($"{gsTheme.DisplayName} {gsTheme.Eigenbit} {planet.briefString}");
             planet.algoId = gsTheme.Algo;
             planet.mod_x = gsTheme.ModX.x + rand3 * (gsTheme.ModX.y - (double)gsTheme.ModX.x);
             planet.mod_y = gsTheme.ModY.x + rand4 * (gsTheme.ModY.y - (double)gsTheme.ModY.x);

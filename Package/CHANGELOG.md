@@ -11,11 +11,23 @@
 - Repeated galaxy previews create fewer duplicate theme materials and reflection maps in memory.
 - Galactic Scale errors now include more detail in the game's log.
 
+### Changes by sp00ktober:
+
+**Bugfixes**
+
+- Fixed Nebula hosts getting stuck in the lobby when starting a new game.
+- Fixed repeated slider errors when clients received the host's galaxy preview.
+- Fixed a startup issue that could prevent debug builds of Nebula from loading correctly.
+
 ### Changes by Devious:
 
 **Bugfixes**
 
-- Fixed an issue that made Dark Fog base cores way higher than they should be. This only affects newly generated base cores to avoid causing save issues.
+- Fixed GS2's new game system preview to properly hide Vegetation Destruction, Environmental Hazards, and their help icons like all other new game UI elements while in system preview.
+- Fixed Dark Fog base cores clipping through or floating above the ground on small and large planets. Existing base cores are corrected when loading a save.
+- Fixed a bug where Dark Fog units could become immortal, including on planets you were away from.
+- Fixed invalid planet themes issues when changing settings in the galaxy preview.
+- Fixed veins not using the correct resource multiplier when the vein group was after oil.
 - Loading a save now stops if its selected Galactic Scale settings file is unreadable or invalid.
 
 ## 2.81.6

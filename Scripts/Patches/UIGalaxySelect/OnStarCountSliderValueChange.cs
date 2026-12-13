@@ -8,6 +8,7 @@ namespace GalacticScale
     public partial class PatchOnUIGalaxySelect
     {
         public static Delayer delayer;
+        private static bool PreviewInputHeld => Input.GetMouseButton(0) || VFInput.rtsConfirm.pressing;
 
         [HarmonyPrefix]
         [HarmonyPatch(typeof(UIGalaxySelect), "OnStarCountSliderValueChange")]
@@ -20,7 +21,6 @@ namespace GalacticScale
             num = Mathf.Clamp(num, GS2.ActiveGenerator.Config.MinStarCount, GS2.ActiveGenerator.Config.MaxStarCount);
             ___gameDesc.starCount = num;
             GS2.gameDesc = ___gameDesc;
-            SystemDisplay.AbortRender(__instance.starmap);
             return false;
         }
 
@@ -43,6 +43,7 @@ namespace GalacticScale
         {
             if (delayer != null) delayer.active = false;
             lock (PlanetModelingManager.planetProcessingLock) Modeler.CancelPendingScans();
+            SystemDisplay.ShowStarCount();
             SystemDisplay.inGalaxySelect = false;
             SystemDisplay.inSystemDisplay = false;
             SystemDisplay.viewStar = null;
@@ -52,7 +53,7 @@ namespace GalacticScale
         {
             public bool active;
             public bool mouseDown;
-            public void Update() => mouseDown = VFInput.rtsConfirm.pressing;
+            public void Update() => mouseDown = PreviewInputHeld;
 
             // Preserve the original coroutine entry points for UI extensions.
             public IEnumerator WaitAWhile() => WaitUntilMouseUp();
@@ -79,7 +80,7 @@ namespace GalacticScale
 
             private void LateUpdate()
             {
-                if (VFInput.rtsConfirm.pressing || (!active && !cleanupPending)) return;
+                if (PreviewInputHeld || (!active && !cleanupPending)) return;
                 var screen = GetComponentInParent<UIGalaxySelect>();
                 if (screen == null || !screen.active) return;
                 if (active)

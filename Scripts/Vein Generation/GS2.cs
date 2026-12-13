@@ -121,7 +121,7 @@ namespace GalacticScale
 
                 if (veinAmount < 20) veinAmount = 20;
 
-                if (planet.veinGroups[i].type != EVeinType.Oil)
+                if (veinType != EVeinType.Oil)
                     veinAmount = Mathf.RoundToInt(veinAmount * DSPGame.GameDesc.resourceMultiplier);
 
                 if (preventOverlap)
