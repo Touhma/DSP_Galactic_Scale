@@ -46,6 +46,8 @@ namespace GalacticScale
 
         [NonSerialized] public int LDBThemeId = 1;
 
+        [NonSerialized] private ThemeProto registeredProto;
+
         public string MaterialPath = "Universe/Materials/Planets/Ocean 1/";
 
         [NonSerialized] public int MaxRadius;
@@ -581,28 +583,45 @@ namespace GalacticScale
 
         public int AddToThemeProtoSet()
         {
-            if (added) return LDBThemeId;
+            var themes = LDB.themes;
+            if (TryGetRegisteredThemeIndex(themes, out _)) return LDBThemeId;
 
             if (!initialized) InitMaterials();
 
-            var newIndex = LDB._themes.dataArray.Length;
-            Array.Resize(ref LDB._themes.dataArray, newIndex + 1);
-            var newId = LDB._themes.dataArray.Length;
+            var newIndex = themes.dataArray.Length;
+            var newId = newIndex + 1;
+            while (themes.dataIndices.ContainsKey(newId)) newId++;
+
+            var proto = ToProto();
+            proto.ID = newId;
+            Array.Resize(ref themes.dataArray, newIndex + 1);
+            themes.dataArray[newIndex] = proto;
+            themes.dataIndices.Add(newId, newIndex);
             LDBThemeId = newId;
-            LDB._themes.dataArray[newIndex] = ToProto();
-            LDB._themes.dataIndices[newId] = newIndex;
+            registeredProto = proto;
             added = true;
             return newId;
         }
 
+        private bool TryGetRegisteredThemeIndex(ThemeProtoSet themes, out int index)
+        {
+            index = -1;
+            return added && registeredProto != null && registeredProto.ID == LDBThemeId &&
+                   themes?.dataIndices != null && themes.dataArray != null &&
+                   themes.dataIndices.TryGetValue(LDBThemeId, out index) &&
+                   index >= 0 && index < themes.dataArray.Length && ReferenceEquals(themes.dataArray[index], registeredProto);
+        }
+
         public int UpdateThemeProtoSet()
         {
-            if (!added) return AddToThemeProtoSet();
+            var themes = LDB.themes;
+            if (!TryGetRegisteredThemeIndex(themes, out var index)) return AddToThemeProtoSet();
             var highStopwatch = new HighStopwatch();
             highStopwatch.Begin();
             // GS2.Log($"Adding {Name}");
             // terrainMat.SetFloat("_Radius", 100f); //TODO:see if this did anything
-            LDB._themes.dataArray[LDB._themes.dataIndices[LDBThemeId]] = ToProto();
+            registeredProto = ToProto();
+            themes.dataArray[index] = registeredProto;
             GS2.Log($"UpdateThemeProtoSet Took {highStopwatch.duration:F5}s");
             return LDBThemeId;
         }

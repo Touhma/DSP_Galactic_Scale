@@ -12,7 +12,7 @@ namespace GalacticScale
         public static bool SetStarmapGalaxy(ref UIGalaxySelect __instance)
         {
             if (!NebulaCompat.IsMultiplayerActive && __instance.active &&
-                __instance.starmap?.galaxyData != null && VFInput.rtsConfirm.pressing)
+                __instance.starmap?.galaxyData != null && PreviewInputHeld)
             {
                 DeferPreview(__instance);
                 return false;

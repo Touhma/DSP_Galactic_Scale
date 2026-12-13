@@ -42,8 +42,7 @@ namespace GalacticScale
         }
         private static readonly int CustomBirthStar = -1;
         public static bool inGalaxySelect;
-        private static GameObject galaxySelectRightGroup;
-        private static GameObject galaxySelectTopTitle;
+        private static readonly List<GameObject> hiddenGalaxyPanels = new();
         private static readonly int TintColor = Shader.PropertyToID("_TintColor");
         private static readonly int LineColorA = Shader.PropertyToID("_LineColorA");
         private static readonly int LineColorB = Shader.PropertyToID("_LineColorB");
@@ -68,11 +67,6 @@ namespace GalacticScale
 
         public static void InitializeButtons(UIGalaxySelect instance)
         {
-            Debug.Log("1");
-            galaxySelectTopTitle = GameObject.Find("UI Root/Overlay Canvas/Galaxy Select/setting-group/top-title/");
-            Debug.Log("2");
-            galaxySelectRightGroup = GameObject.Find("UI Root/Overlay Canvas/Galaxy Select/right-group/");
-            Debug.Log("3");
             // backButton.onClick.RemoveAllListeners();
             randomButton.onClick.RemoveAllListeners();
             randomButton.onClick.m_PersistentCalls.Clear();
@@ -352,7 +346,6 @@ namespace GalacticScale
                 case -1 when uiPlanetDetail.gameObject.activeSelf:
                     // GS2.Warn("Rightclick Hiding Details");
                     HidePlanetDetail();
-                    ShowStarCount();
                     break;
                 case -1 when !uiPlanetDetail.gameObject.activeSelf:
                     // GS2.Warn("RightClick Hiding SolarSystem");
@@ -395,18 +388,15 @@ namespace GalacticScale
 
         private static void HideStarCount()
         {
-            if (galaxySelectRightGroup != null) galaxySelectRightGroup.SetActive(false);
-            if (galaxySelectTopTitle != null) galaxySelectTopTitle.SetActive(false);
-            // GS2.Warn($"{UIRoot.instance.galaxySelect.sandboxToggle.transform.parent.galaxySelectRightGroup.name}");
-            // GS2.Warn($"{UIRoot.instance.galaxySelect.propertyMultiplierText.transform.parent.galaxySelectRightGroup.name}");
-            // GS2.Warn($"{UIRoot.instance.galaxySelect.addrText.transform.parent.galaxySelectRightGroup.name}");
-            GalaxySelect.sandboxToggle.transform.parent.gameObject.SetActive(false);
-            GalaxySelect.propertyMultiplierText.gameObject.SetActive(false);
-            GalaxySelect.addrText.transform.parent.gameObject.SetActive(false);
-            GalaxySelect.seedInput.transform.parent.gameObject.SetActive(false);
-            GalaxySelect.starCountSlider.transform.parent.gameObject.SetActive(false);
-            GalaxySelect.resourceMultiplierSlider.transform.parent.gameObject.SetActive(false);
-            GalaxySelect.darkFogToggle.transform.parent.gameObject.SetActive(false);
+            HideGalaxyPanel(GalaxySelect.settingGroupRect);
+            HideGalaxyPanel(GalaxySelect.rightGroupRect);
+        }
+
+        private static void HideGalaxyPanel(RectTransform panel)
+        {
+            if (panel == null || !panel.gameObject.activeSelf) return;
+            hiddenGalaxyPanels.Add(panel.gameObject);
+            panel.gameObject.SetActive(false);
         }
 
         private static void HidePlanetDetail()
@@ -549,17 +539,9 @@ namespace GalacticScale
 
         public static void ShowStarCount()
         {
-            galaxySelectRightGroup.SetActive(true);
-            galaxySelectTopTitle.SetActive(true);
-            UIRoot.instance.galaxySelect.propertyMultiplierText.gameObject.SetActive(true);
-            UIRoot.instance.galaxySelect.addrText.transform.parent.gameObject.SetActive(true);
-            UIRoot.instance.galaxySelect.seedInput.transform.parent.gameObject.SetActive(true);
-            UIRoot.instance.galaxySelect.sandboxToggle.transform.parent.gameObject.SetActive(true);
-            UIRoot.instance.galaxySelect.starCountSlider.transform.parent.gameObject.SetActive(true);
-            UIRoot.instance.galaxySelect.resourceMultiplierSlider.transform.parent.gameObject.SetActive(true);
-            // UIRoot.instance.galaxySelect.starCountText .galaxySelectRightGroup.SetActive(true);
-            // UIRoot.instance.galaxySelect.resourceMultiplierText.galaxySelectRightGroup.SetActive(true);
-            GalaxySelect.darkFogToggle.transform.parent.gameObject.SetActive(true);
+            foreach (var panel in hiddenGalaxyPanels)
+                if (panel != null) panel.SetActive(true);
+            hiddenGalaxyPanels.Clear();
         }
 
         private static void ShowStarMap(UIVirtualStarmap starmap)

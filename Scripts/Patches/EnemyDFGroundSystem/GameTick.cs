@@ -11,6 +11,7 @@ namespace GalacticScale
         [HarmonyPostfix, HarmonyPatch(typeof(EnemyDFGroundSystem), nameof(EnemyDFGroundSystem.GameTickLogic_Prepare))]
         public static void GameTick(ref EnemyDFGroundSystem __instance)
         {
+            RecoverStaleCombatStats(__instance);
             if (!ready.ContainsKey(__instance)) ready.Add(__instance, false);
             if (__instance.planet == null || __instance.planet != GameMain.localPlanet)
             {
@@ -57,6 +58,46 @@ namespace GalacticScale
             if (__instance.units == null) return;
             if (__instance.factory.enemyPool == null) return;
             ready[__instance] = true;
+        }
+
+        private static void RecoverStaleCombatStats(EnemyDFGroundSystem groundSystem)
+        {
+            var units = groundSystem.units;
+            var activeUnits = units?.buffer;
+            if (activeUnits == null || units.count == 0) return;
+
+            var factory = groundSystem.factory;
+            var planet = factory?.planet;
+            var enemies = factory?.enemyPool;
+            var combatStats = factory?.skillSystem?.combatStats?.buffer;
+            if (planet == null || enemies == null || combatStats == null) return;
+
+            var planetId = planet.id;
+            for (var i = 1; i < units.cursor; i++)
+            {
+                ref readonly var unit = ref activeUnits[i];
+                var enemyId = unit.enemyId;
+                if (unit.id != i || enemyId <= 0 || enemyId >= enemies.Length) continue;
+
+                ref var enemy = ref enemies[enemyId];
+                if (enemy.id == enemyId && enemy.unitId == i && enemy.combatStatId > 0)
+                    ClearStaleCombatStat(ref enemy, combatStats, planetId);
+            }
+        }
+
+        private static void ClearStaleCombatStat(ref EnemyData enemy, CombatStat[] combatStats, int planetId)
+        {
+            var statId = enemy.combatStatId;
+            if (statId < combatStats.Length)
+            {
+                ref readonly var stat = ref combatStats[statId];
+                if (stat.id == statId && stat.originAstroId == planetId &&
+                    stat.objectType == (int)ETargetType.Enemy && stat.objectId == enemy.id)
+                    return;
+            }
+
+            enemy.combatStatId = 0;
+            GS2.Warn($"Cleared stale combat stat {statId} for ground enemy {enemy.id} on planet {planetId}.");
         }
     }
 }

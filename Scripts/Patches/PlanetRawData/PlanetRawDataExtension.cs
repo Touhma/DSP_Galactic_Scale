@@ -42,11 +42,13 @@ namespace GalacticScale
 
         public static int GetModPlaneInt(this PlanetRawData planetRawData, int index)
         {
-            float baseHeight = 20;
+            var scale = planetRawData.GetFactoredScale();
+            var plane = (planetRawData.modData[index >> 1] >> (((index & 1) << 2) + 2)) & 3;
+            if (scale < 1f && plane == 0 && PatchOnEnemyDFGroundSystem.TryGetBaseFoundationHeight(planetRawData, index, out var height))
+                return height;
 
-            baseHeight += planetRawData.GetFactoredScale() * 20000;
-
-            return (int)(((planetRawData.modData[index >> 1] >> (((index & 1) << 2) + 2)) & 3) * 133 + baseHeight);
+            var baseHeight = 20 + scale * 20000;
+            return (int)(plane * 133 + baseHeight);
         }
     }
 }

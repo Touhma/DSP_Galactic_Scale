@@ -94,7 +94,8 @@ namespace GalacticScale
             // Log($"OrbitRotation for {planet.name} took {highStopwatch.duration:F5} s\r\n");
             // highStopwatch.Begin();
 
-            planet.type = GSSettings.ThemeLibrary.Find(gsPlanet.Theme).PlanetType;
+            var gsTheme = ResolvePlanetTheme(gsPlanet);
+            planet.type = gsTheme.PlanetType;
             //GS2.Log("Applied");
             //Patch.Debug("Type set to " + planetData.type);
             planet.scale = 1f;
@@ -113,8 +114,8 @@ namespace GalacticScale
             //Log("Setting Theme|"+gsPlanet.Name);
             // Log($"ThemeLibrary? for {planet.name} took {highStopwatch.duration:F5} s\r\n");
             // highStopwatch.Begin();
-            SetPlanetTheme(planet, gsPlanet);
-            planet.temperatureBias = gsPlanet.GsTheme.AtmoHeight;
+            SetPlanetTheme(planet, gsPlanet, gsTheme);
+            planet.temperatureBias = gsTheme.AtmoHeight;
             // Log($"Theme Set for {planet.name} took {highStopwatch.duration:F5} s\r\n");
             // highStopwatch.Begin();
             //PlanetGen.SetPlanetTheme(planetData, star, gameDesc, 1, 0, ran.NextDouble(), ran.NextDouble(), ran.NextDouble(), ran.NextDouble(), ran.Next());
