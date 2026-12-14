@@ -72,6 +72,8 @@ namespace GalacticScale
         //public string terrainMaterial;
         //public Color terrainTint;
         [NonSerialized] public Material oceanMat;
+        private int generatedOceanId;
+        private bool HasCustomOcean => oceanMat != null && oceanMat.GetInstanceID() != generatedOceanId;
 
         public GSMaterialSettings oceanMaterial = new();
         public EPlanetType PlanetType = EPlanetType.Ocean;
@@ -457,11 +459,14 @@ namespace GalacticScale
             SFXPath = baseTheme.SFXPath;
             SFXVolume = baseTheme.SFXVolume;
             CullingRadius = baseTheme.CullingRadius;
+            var customOcean = baseTheme.HasCustomOcean;
+            generatedOceanId = 0;
             needsAmbientFallback = initializeMaterialsLater;
             if (initializeMaterialsLater)
             {
                 // InitMaterials rebuilds all seven materials from their settings. Preserve the
                 // donor descriptor in case the variant has no ambient resource of its own.
+                oceanMat = customOcean ? baseTheme.oceanMat : null;
                 inheritedAmbient = baseTheme.ambientDesc;
                 ambientDesc = null;
             }
@@ -469,6 +474,7 @@ namespace GalacticScale
             {
                 terrainMat = baseTheme.terrainMat != null ? Object.Instantiate(baseTheme.terrainMat) : null;
                 oceanMat = baseTheme.oceanMat != null ? Object.Instantiate(baseTheme.oceanMat) : null;
+                if (!customOcean && oceanMat != null) generatedOceanId = oceanMat.GetInstanceID();
                 atmosMat = baseTheme.atmosMat != null ? Object.Instantiate(baseTheme.atmosMat) : null;
                 nephogramMat = baseTheme.nephogramMat != null ? Object.Instantiate(baseTheme.nephogramMat) : null;
                 cloudMat = baseTheme.cloudMat != null ? Object.Instantiate(baseTheme.cloudMat) : null;
@@ -626,7 +632,7 @@ namespace GalacticScale
             return LDBThemeId;
         }
 
-        private bool CreateMaterial(GSMaterialSettings settings, out Material material)
+        private bool CreateMaterial(GSMaterialSettings settings, out Material material, Material source = null)
         {
             // GS2.Log("Start|" + Name);
             var materialType = "terrain";
@@ -642,7 +648,11 @@ namespace GalacticScale
 
             if (settings == thumbMaterial) materialType = "thumb";
 
-            if (settings.CopyFrom == null)
+            if (source != null)
+            {
+                material = Object.Instantiate(source);
+            }
+            else if (settings.CopyFrom == null)
             {
                 //GS2.Log("Not Copying From Another Theme");
                 Material tempMat;
@@ -736,7 +746,9 @@ namespace GalacticScale
             // GS2.Log("Creating Terrain Material");
             CreateMaterial(terrainMaterial, out terrainMat);
             // GS2.Log("Creating Ocean Material");
-            CreateMaterial(oceanMaterial, out oceanMat);
+            var customOcean = HasCustomOcean && oceanMaterial.Path == null && oceanMaterial.CopyFrom == null;
+            CreateMaterial(oceanMaterial, out oceanMat, customOcean ? oceanMat : null);
+            generatedOceanId = customOcean || oceanMat == null ? 0 : oceanMat.GetInstanceID();
             // GS2.Log("Creating Nephogram Material");
             CreateMaterial(nephogramMaterial, out nephogramMat);
             // GS2.Log("Creating Atmosphere Material");

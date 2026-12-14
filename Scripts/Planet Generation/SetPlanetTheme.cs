@@ -4,11 +4,6 @@ namespace GalacticScale
 {
     public static partial class GS2
     {
-        public static void SetPlanetTheme(PlanetData planet, GSPlanet gsPlanet)
-        {
-            SetPlanetTheme(planet, gsPlanet, ResolvePlanetTheme(gsPlanet));
-        }
-
         private static GSTheme ResolvePlanetTheme(GSPlanet gsPlanet)
         {
             var theme = gsPlanet.GsTheme;
@@ -20,12 +15,15 @@ namespace GalacticScale
             return gsPlanet.GsTheme ?? fallback;
         }
 
-        private static void SetPlanetTheme(PlanetData planet, GSPlanet gsPlanet, GSTheme gsTheme)
+        private static void ValidateGasResources(int[] items, float[] speeds)
         {
-            //Log("Start|" + gsPlanet.Name);
-            // var highStopwatch = new HighStopwatch();                                highStopwatch.Begin();
+            if (speeds.Length > items.Length)
+                throw new System.InvalidOperationException($"Found {speeds.Length} gas speeds for only {items.Length} resources.");
+        }
 
-
+        public static void SetPlanetTheme(PlanetData planet, GSPlanet gsPlanet)
+        {
+            var gsTheme = ResolvePlanetTheme(gsPlanet);
             var seed = 0;
             // Log($"Finding Theme {gsTheme.Name} took {highStopwatch.duration:F5} s\r\n");highStopwatch.Begin();
             // var ThemeID = gsTheme.UpdateThemeProtoSet();
@@ -56,6 +54,7 @@ namespace GalacticScale
                 // Log($"Rest of setting planetTheme {gsTheme.Name} took {highStopwatch.duration:F5} s\r\n");
                 return;
 
+            ValidateGasResources(gsTheme.GasItems, gsTheme.GasSpeeds);
             var length1 = gsTheme.GasItems.Length;
             var length2 = gsTheme.GasSpeeds.Length;
             var numArray1 = new int[length1];

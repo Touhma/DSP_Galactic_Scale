@@ -1,3 +1,12 @@
+## 2.81.8
+
+### Changes by Devious:
+
+**Bugfixes**
+
+- Restored compatibility with Genesis Book and other mods that customize planets during galaxy creation.
+- Fixed custom ocean materials being lost when Galactic Scale creates copies of planet themes.
+
 ## 2.81.7
 
 ### Changes by Darkenb:

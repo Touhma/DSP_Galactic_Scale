@@ -114,7 +114,7 @@ namespace GalacticScale
             //Log("Setting Theme|"+gsPlanet.Name);
             // Log($"ThemeLibrary? for {planet.name} took {highStopwatch.duration:F5} s\r\n");
             // highStopwatch.Begin();
-            SetPlanetTheme(planet, gsPlanet, gsTheme);
+            SetPlanetTheme(planet, gsPlanet);
             planet.temperatureBias = gsTheme.AtmoHeight;
             // Log($"Theme Set for {planet.name} took {highStopwatch.duration:F5} s\r\n");
             // highStopwatch.Begin();
