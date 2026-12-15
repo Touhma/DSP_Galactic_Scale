@@ -154,6 +154,7 @@ namespace GalacticScale
                     typeof(PatchOnUIMainMenu),
                     typeof(PatchOnUIOptionWindow),
                     typeof(PatchOnUIPlanetDetail),
+                    typeof(PatchOnUIReferenceSpeedTip),
                     typeof(PatchOnUIResearchResultsWindow),
                     typeof(PatchOnUIRoot),
                     typeof(PatchOnUISaveGameWindow),
