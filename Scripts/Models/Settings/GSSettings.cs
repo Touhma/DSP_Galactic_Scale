@@ -24,6 +24,7 @@ namespace GalacticScale
         public string generatorGUID = null;
 
         [NonSerialized] public bool imported;
+        [NonSerialized] internal bool IsCustomGalaxyImport;
 
         [SerializeField] public int seed = 1;
 

@@ -317,6 +317,7 @@ namespace GalacticScale
             Save();
             Log("Generator:Json|Generate|End");
             GSSettings.Instance.imported = true;
+            GSSettings.Instance.IsCustomGalaxyImport = true;
             // GS2.gameDesc.playerProto = 2;
             //WarnJson(GSSettings.Instance.galaxyParams);
             //WarnJson(GSSettings.StarCount);

@@ -1,3 +1,10 @@
+## 2.81.9
+
+**Bugfixes**
+
+- Fixed an `IndexOutOfRangeException` when opening the production statistics speed tooltip in large galaxies. The per-planet breakdown now has room for all stars. Thanks to hdotson1.
+- Fixed planets and moons orbiting through binary companions in newly generated and imported custom galaxies. Affected companions are repositioned during new game starts. Existing saves retain their original companion positions.
+
 ## 2.81.8
 
 ### Changes by Devious:

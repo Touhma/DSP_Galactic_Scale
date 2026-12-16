@@ -14,7 +14,7 @@ namespace GalacticScale
     }
 
  
-    [BepInPlugin("dsp.galactic-scale.2", "Galactic Scale 2 Plug-In", "2.81.8")]
+    [BepInPlugin("dsp.galactic-scale.2", "Galactic Scale 2 Plug-In", "2.81.9")]
     [BepInDependency("space.customizing.console", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("dsp.nebula-multiplayer-api", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("lltcggie.DSP.plugin.PlanetwidePlanetaryShieldGenerator", BepInDependency.DependencyFlags.SoftDependency)]
@@ -154,7 +154,6 @@ namespace GalacticScale
                     typeof(PatchOnUIMainMenu),
                     typeof(PatchOnUIOptionWindow),
                     typeof(PatchOnUIPlanetDetail),
-                    typeof(PatchOnUIReferenceSpeedTip),
                     typeof(PatchOnUIResearchResultsWindow),
                     typeof(PatchOnUIRoot),
                     typeof(PatchOnUISaveGameWindow),

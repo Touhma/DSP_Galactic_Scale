@@ -47,6 +47,8 @@ namespace GalacticScale
             highStopwatch.Begin();
             Log("Creating Planets");
             for (var i = 0; i < GSSettings.StarCount; i++) CreateStarPlanets(ref galaxy.stars[i], gameDesc, random);
+            if (!GSSettings.Instance.imported || GSSettings.Instance.IsCustomGalaxyImport)
+                AdjustBinaryCompanionPositions();
             // Log("3 Created Star " + galaxy.stars[0].name + " with id " + galaxy.stars[0].id + " and index " + galaxy.stars[0].index + "Hives:" + galaxy.stars[0].initialHiveCount + "/" + galaxy.stars[0].maxHiveCount);
 
             Log($"Planets Created in {highStopwatch.duration:F5}s");
