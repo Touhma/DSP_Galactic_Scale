@@ -17,17 +17,14 @@ namespace GalacticScale
             // GS2.Log("Start");
             var list = new List<fsData>();
             var dict = new Dictionary<string, int>();
-            if (model.veins.Count > 0)
-                for (var i = 0; i < model.veins.Count; i++)
-                {
-                    var s = model.veins[i].count + "x" + model.veins[i].richness;
-                    if (!dict.ContainsKey(s))
-                        dict.Add(s, 1);
-                    else
-                        dict[s]++;
-                }
-            else
-                return fsResult.Success;
+            for (var i = 0; i < model.veins.Count; i++)
+            {
+                var s = model.veins[i].count + "x" + model.veins[i].richness;
+                if (!dict.ContainsKey(s))
+                    dict.Add(s, 1);
+                else
+                    dict[s]++;
+            }
             // GS2.WarnJson(model);
 
             foreach (var kvp in dict) list.Add(new fsData(kvp.Value + "x" + kvp.Key));
@@ -43,7 +40,7 @@ namespace GalacticScale
                 typeString = model.type.ToString();
             }
             SerializeMember(serialized, null, "type", typeString);
-            serialized["veins"] = new fsData(list);
+            if (list.Count > 0) serialized["veins"] = new fsData(list);
             //SerializeMember(serialized, null, "veins", dict);
             SerializeMember(serialized, null, "rare", model.rare);
             // Serialize age using helper methods
@@ -57,6 +54,8 @@ namespace GalacticScale
             // GS2.Log("Start");
             var result = fsResult.Success;
             model = new GSVeinType();
+            if (data.Count == 0) return result;
+
             // Deserialize name mainly manually (helper methods CheckKey and CheckType)
             fsData veinData;
             if (CheckKey(data, "veins", out veinData).Succeeded)

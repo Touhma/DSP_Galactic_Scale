@@ -1,3 +1,9 @@
+## 2.81.10
+
+**Bugfixes**
+
+- Fixed a load error in saves with empty resource vein groups.
+
 ## 2.81.9
 
 **Bugfixes**
