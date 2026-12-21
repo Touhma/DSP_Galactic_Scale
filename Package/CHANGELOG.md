@@ -1,3 +1,11 @@
+## 2.81.11
+
+### Changes by Devious:
+
+**Bugfixes**
+
+- Fixed a factory loading issue that could make buildings disappear and trigger repeated stale factory errors, even after returning to the main menu. Thanks to Lunox4Life for reporting it.
+
 ## 2.81.10
 
 **Bugfixes**

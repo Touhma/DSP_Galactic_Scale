@@ -26,6 +26,7 @@ namespace GalacticScale
                 lock (genPlanetReqList) genPlanetReqList.Clear();
                 lock (modPlanetReqList) modPlanetReqList.Clear();
                 lock (fctPlanetReqList) fctPlanetReqList.Clear();
+                PatchOnPlanetModelingManager.ResetCurrentFactoryLoad();
                 planetModQueue.Clear();
                 planetModQueueSorted = false;
                 planetQueue.Clear();

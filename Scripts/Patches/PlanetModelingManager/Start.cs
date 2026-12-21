@@ -12,6 +12,7 @@ namespace GalacticScale
             PlanetModelingManager.genPlanetReqList = new Queue<PlanetData>(100);
             PlanetModelingManager.modPlanetReqList = new Queue<PlanetData>(100);
             PlanetModelingManager.fctPlanetReqList = new Queue<PlanetData>(100);
+            ResetCurrentFactoryLoad();
             PlanetModelingManager.scnPlanetReqList = new Queue<PlanetData>(100);
             return true;
         }

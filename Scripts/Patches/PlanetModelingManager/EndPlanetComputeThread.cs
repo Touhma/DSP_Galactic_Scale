@@ -19,6 +19,7 @@ namespace GalacticScale
             lock (fctPlanetReqList)
             {
                 fctPlanetReqList.Clear();
+                ResetCurrentFactoryLoad();
             }
             lock (planetComputeThreadFlagLock)
             {
