@@ -202,6 +202,10 @@ namespace GalacticScale.Generators
             preferences.Set("starSizeMulti", 1);
             preferences.Set("binaryChance", 0);
             preferences.Set("birthPlanetSize", 200);
+            preferences.Set("multipleRate", 0);
+            preferences.Set("multipleSize", 0);
+            preferences.Set("sharedBinaryBelt", false);
+            preferences.Set("multipleDyson", 10);
             preferences.Set("birthDarkFogSystem", true);
             preferences.Set("birthDarkFogPlanet", true);
             preferences.Set("darkFogEnabled", true);
@@ -471,6 +475,15 @@ namespace GalacticScale.Generators
         {
             var bOptions = new GSOptions();
             UI.Add("binaryDistanceMulti", bOptions.Add(GSUI.Slider("Binary Distance Multi".Translate(), 0.5f, 1f, 5f, 0.1f, "binaryDistanceMulti", null, "How close secondary stars should be to primaries".Translate())));
+            UI.Add("multipleRate", bOptions.Add(GSUI.Slider("Moving systems (%)".Translate(), 0, 0, 100,
+                "multipleRate", null, "Group single stars into moving systems. Existing static binaries remain separate.".Translate())));
+            UI.Add("multipleSize", bOptions.Add(GSUI.Combobox("Moving system size".Translate(),
+                new List<string> { "Random".Translate(), "2", "3", "4", "5", "6" }, 0, "multipleSize", null,
+                "Number of stars per group, limited by remaining eligible stars.".Translate())));
+            UI.Add("sharedBinaryBelt", bOptions.Add(GSUI.Checkbox("Circumbinary planets".Translate(), false,
+                "sharedBinaryBelt", null, "In moving pairs, generate one planetary system around the barycentre.".Translate())));
+            UI.Add("multipleDyson", bOptions.Add(GSUI.Slider("Dyson efficiency (tenths)".Translate(), 1, 10, 100,
+                "multipleDyson", null, "10 means 1x, 30 means 3x. Does not change visible brightness.".Translate())));
             UI.Add("binaryChance", bOptions.Add(GSUI.Slider("Binary Star Chance %".Translate(), 0, 0, 100, 1f, "binaryChance", null, "% Chance of a star having a binary companion".Translate())));
             bOptions.Add(GSUI.Header("Binary Companion Types".Translate(), "Choose which star types can be secondary stars".Translate()));
             for (var i = 0; i < 14; i++)

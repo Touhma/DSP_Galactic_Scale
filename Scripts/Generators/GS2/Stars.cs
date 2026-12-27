@@ -340,6 +340,7 @@ namespace GalacticScale.Generators
                 min += star.genData.Get("binaryOffset", 1f) * 60f;
 
             min = Clamp(min, radius * 1.1f, 100f);
+            min = Max(min, star.genData.Get("multiFloor", 0f));
             star.genData.Set("minOrbit", min);
             // Warn($"Getting Min Orbit for Star {star.Name} Min:{min}");
             return min;

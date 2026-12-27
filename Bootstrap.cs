@@ -37,6 +37,9 @@ namespace GalacticScale
         private void Update() => StellarLighting.Sky.Refresh();
         private void OnDestroy() => StellarLighting.Sky.Stop();
 
+        private void LateUpdate() => MultiStar.Runtime.Tick();
+        private void OnGUI() => MultiStar.Runtime.Draw();
+
         private void InitializeLogger()
         {
             AppDomain.CurrentDomain.UnhandledException += (o, e) => GS2.LogError(o,e);

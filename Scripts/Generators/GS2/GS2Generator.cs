@@ -84,6 +84,7 @@ namespace GalacticScale.Generators
             highStopwatch.Begin();
             GenerateStars(starCount);
             Log($"Stars Generated: {highStopwatch.duration:F5}");
+            MultiStar.Systems.Generate(preferences, ref birthStar, this.forcedBirthStar);
             // GenerateOrbits();
             highStopwatch.Begin();
             GeneratePlanets();

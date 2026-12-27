@@ -52,8 +52,9 @@ namespace GalacticScale.StellarLighting
             if (___planet?.star == null || !Sky.TrySettings(___planet, out var settings))
                 return;
             bool eclipse = settings.Solar;
-            var pair = settings.Multi ? Sky.Pair(___planet.star) : default;
-            bool multi = pair.Secondary != null;
+            var group = settings.Multi ? MultiStar.Systems.Read(___planet.galaxy)?.Find(___planet.star.index) : null;
+            var pair = settings.Multi && group == null ? Sky.Pair(___planet.star) : default;
+            bool multi = group != null || pair.Secondary != null;
             if (!multi && !eclipse)
                 return;
             if (world != GameMain.data)
@@ -87,10 +88,10 @@ namespace GalacticScale.StellarLighting
                 frame.Occlusion = eclipse;
                 frame.Sources.Clear();
                 frame.Factors.Clear();
-                var bodies = eclipse ? ___planet.star.planets ?? Array.Empty<PlanetData>() : Array.Empty<PlanetData>();
-                for (int i = 0; i < (multi ? 2 : 1); i++)
+                var bodies = eclipse ? Sky.Bodies(___planet.star) : Array.Empty<PlanetData>();
+                for (int i = 0; i < (group?.Ids.Length ?? (multi ? 2 : 1)); i++)
                 {
-                    var star = i == 0 ? ___planet.star : pair.Secondary;
+                    var star = group != null ? ___planet.galaxy.stars[group.Ids[i]] : i == 0 ? ___planet.star : pair.Secondary;
                     if (star == null || (multi && star.type == EStarType.BlackHole))
                         continue;
                     var center = V(star.uPosition);
@@ -103,7 +104,7 @@ namespace GalacticScale.StellarLighting
                         Center = center,
                         Direction = ShadowGeometry.Scale(delta, 1 / dist),
                         Radius = star.viewRadius,
-                        Weight = multi ? Sky.Flux(i == 0 ? 1 - pair.Share : pair.Share, dist) : 1
+                        Weight = multi ? Sky.Flux(group != null ? star.luminosity : i == 0 ? 1 - pair.Share : pair.Share, dist) : 1
                     };
                     if (source.Weight <= 0 || double.IsNaN(source.Weight) || double.IsInfinity(source.Weight))
                         continue;

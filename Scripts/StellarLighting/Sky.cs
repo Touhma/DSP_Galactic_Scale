@@ -92,12 +92,19 @@ namespace GalacticScale.StellarLighting
             return share / (au * au);
         }
 
+        internal static PlanetData[] Bodies(StarData star)
+        {
+            var group = MultiStar.Systems.Read(star.galaxy)?.Find(star.index);
+            if (group == null) return star.planets ?? Array.Empty<PlanetData>();
+            return MultiStar.SystemView.Planets(star);
+        }
+
         private static double Coverage(PlanetData p, StarData star)
         {
             if (p.star.planets == null) return 0;
             var eye = V(GameMain.mainPlayer.uPosition);
             double result = 0;
-            foreach (var b in p.star.planets)
+            foreach (var b in Bodies(p.star))
                 if (b != null && b != p)
                     result = Math.Max(result, EclipseGeometry.Coverage(eye, V(star.uPosition),
                         star.viewRadius, V(b.uPosition), b.realRadius));
@@ -117,8 +124,10 @@ namespace GalacticScale.StellarLighting
                 Restore();
                 drawing = camera;
                 var loss = options.Visual ? Coverage(p, p.star) : 0;
-                var pair = options.Multi ? Pair(p.star) : default;
-                if (pair.Secondary != null) loss = Illuminate(p, pair.Secondary, pair.Share, loss, options.Visual);
+                var group = options.Multi ? MultiStar.Systems.Read(p.galaxy)?.Find(p.star.index) : null;
+                var pair = options.Multi && group == null ? Pair(p.star) : default;
+                if (group != null || pair.Secondary != null)
+                    loss = Illuminate(p, group, pair.Secondary, pair.Share, loss, options.Visual);
                 else planet = null;
                 if (loss > 0) EclipseLighting.Apply(loss);
             }
@@ -130,30 +139,39 @@ namespace GalacticScale.StellarLighting
             }
         }
 
-        private static double Illuminate(PlanetData p, StarData other, double share, double loss, bool eclipses)
+        private static double Illuminate(PlanetData p, MultiStar.Group group, StarData other, double share, double loss, bool eclipses)
         {
             var up = GameMain.mainPlayer.position.normalized;
             var a = p.star.uPosition - p.uPosition;
-            var b = other.uPosition - p.uPosition;
             var inverse = Quaternion.Inverse(p.runtimeRotation);
             var primary = inverse * (Vector3)a.normalized;
-            var secondary = inverse * (Vector3)b.normalized;
             var h = Vector3.Dot(up, primary);
-            var k = Vector3.Dot(up, secondary);
-            var f = Flux(1 - share, a.magnitude);
-            var g = Flux(share, b.magnitude);
-            var otherLoss = eclipses ? Coverage(p, other) : 0;
-            var w = Math.Max(0, h) * f;
-            var v = Math.Max(0, k) * g;
-            var dim = w + v > 0 ? (w * loss + v * otherLoss) / (w + v) : loss;
+            var primaryLight = group == null ? 1 - share : p.star.type == EStarType.BlackHole ? 0 : p.star.luminosity;
+            var f = Flux(primaryLight, a.magnitude);
+            double total = Math.Max(0, h) * f;
+            double blocked = total * loss;
             if (planet != p) { planet = p; direction = primary; }
             var daylight = new Daylight { Reference = f, Exposure = 1 };
-            daylight.Add(other.id, -1, secondary, k, g * (1 - otherLoss));
+            for (int i = 0; i < (group?.Ids.Length ?? 1); i++)
+            {
+                var companion = group == null ? other : p.galaxy.stars[group.Ids[i]];
+                if (companion == null || companion == p.star || companion.type == EStarType.BlackHole) continue;
+                var b = companion.uPosition - p.uPosition;
+                var secondary = inverse * (Vector3)b.normalized;
+                var k = Vector3.Dot(up, secondary);
+                if (k <= 0) continue;
+                var g = Flux(group == null ? share : companion.luminosity, b.magnitude);
+                var otherLoss = eclipses ? Coverage(p, companion) : 0;
+                total += k * g;
+                blocked += k * g * otherLoss;
+                daylight.Add(companion.id, -1, secondary, k, g * (1 - otherLoss));
+            }
+            var dim = total > 0 ? blocked / total : loss;
             var effective = h > 0 ? h * (1 - loss) : h;
             var target = daylight.Height(effective);
             bool useOther = target > effective + 1e-5;
             if (!useOther && (direction - primary).sqrMagnitude < 0.00001f) { planet = null; return dim; }
-            direction = Daylight.Step(direction, up, useOther ? secondary : primary,
+            direction = Daylight.Step(direction, up, useOther ? daylight.Bearing : primary,
                 useOther ? target : h, Time.unscaledDeltaTime);
             var universe = GameMain.universeSimulator;
             if (universe == null) return dim;

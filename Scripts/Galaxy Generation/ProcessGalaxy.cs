@@ -107,7 +107,10 @@ namespace GalacticScale
                 }
 
                 // Log("Initializing AstroPoses");
+                var systems = MultiStar.Systems.Read(GSSettings.Instance);
+                systems?.Place();
                 CreateStarPlanetsAstroPoses(random);
+                systems?.Bind(galaxy);
                 var bs = galaxy.stars[galaxy.birthStarId - 1];
                 // Log($"{bs.name} - {bs.initialHiveCount}/{bs.maxHiveCount}");
                 Log($"Astroposes Initialized: {highStopwatch.duration:F5}");
