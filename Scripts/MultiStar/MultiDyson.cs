@@ -1,20 +1,16 @@
 using System;
 using System.Collections.Generic;
-using System.Collections.Concurrent;
 using System.Linq;
 using System.Reflection;
-using System.Runtime.CompilerServices;
 using HarmonyLib;
 using UnityEngine;
 using UnityEngine.Rendering;
 
 namespace GalacticScale.MultiStar
 {
-    // One destination per group per loaded game. Spheres and their construction remain native.
+    // One persisted destination per group. Spheres and their construction remain native.
     internal static class MultiDyson
     {
-        static readonly ConditionalWeakTable<GameData,ConcurrentDictionary<Group,int>> Targets =
-            new ConditionalWeakTable<GameData,ConcurrentDictionary<Group,int>>();
         static UIDysonEditor editor;
         static bool syncingCombo, uiBroken;
         static StarData pinnedStar;
@@ -52,24 +48,22 @@ namespace GalacticScale.MultiStar
             var a=data?.dysonSpheres;
             return a!=null&&index>=0&&index<a.Length?a[index]:null;
         }
-        static int Target(GameData data,Group group,int fallback)
+        static bool TryTarget(GameData data,Group group,out int id)
         {
-            if(data!=null&&group!=null&&Targets.TryGetValue(data,out var d)&&d.TryGetValue(group,out var id)&&Array.IndexOf(group.Ids,id)>=0)
-                return id;
-            return fallback;
+            id=-1;
+            var model=Systems.Read(data?.galaxy);
+            return model!=null&&model.TryRocketTarget(group,out id);
         }
         static DysonSphere Resolve(GameData data,StarData source)
         {
             var group=GroupOf(source);
-            if(group==null||data==null||!Targets.TryGetValue(data,out var d)||!d.TryGetValue(group,out var id)) return null;
-            if(Array.IndexOf(group.Ids,id)<0)return null;
-            return Sphere(data,id);
+            return TryTarget(data,group,out var id)?Sphere(data,id):null;
         }
         static DysonSphere Resolve(int planetId)
         {
             var data=GameMain.data;
             // Do not create spheres or load planets on factory workers.
-            if(planetId<=0||data==null||!Targets.TryGetValue(data,out var d)||d.IsEmpty)return null;
+            if(planetId<=0||data==null||Systems.Read(data.galaxy)==null)return null;
             return Resolve(data,data.galaxy?.PlanetById(planetId)?.star);
         }
         static bool Choose(GameData data, StarData star,bool activate=true)
@@ -81,9 +75,9 @@ namespace GalacticScale.MultiStar
             if(sphere==null||sphere.starData!=star||sphere.swarm==null||sphere.layersIdBased==null)
             {status="Could not initialize "+star.name;return false;}
             if(!activate)return true;
-            var dest=Targets.GetOrCreateValue(data);
-            bool changed=!dest.TryGetValue(group,out var before)||before!=star.index;
-            dest[group]=star.index;
+            var model=Systems.Read(data.galaxy);
+            bool changed=!TryTarget(data,group,out var before)||before!=star.index;
+            if(model==null||!model.SetRocketTarget(group,star.index))return false;
             status=null;
             if(changed)MultiLog.Info("Dyson destination: "+star.name+" (star "+star.index+")");
             return true;
@@ -127,7 +121,7 @@ namespace GalacticScale.MultiStar
                 editor=__instance;status=null;ReleasePin();
                 var data=GameMain.data;
                 var group=GroupOf(__instance.selection?.viewStar)??GroupOf(data?.localPlanet?.star??data?.localStar);
-                if(data!=null&&group!=null&&Targets.TryGetValue(data,out var d)&&d.TryGetValue(group,out var id)&&Array.IndexOf(group.Ids,id)>=0)
+                if(TryTarget(data,group,out var id))
                     SelectStar(data,data.galaxy.stars[id]);
             }
         }
@@ -245,8 +239,7 @@ namespace GalacticScale.MultiStar
             try{
                 GUILayout.BeginArea(PanelRect(),GUI.skin.box);
                 try{
-                    int target=Target(data,group, data.localPlanet?.star.index??star?.index??group.Ids[0]);
-                    string targetLabel=Targets.TryGetValue(data,out var selected)&&selected.ContainsKey(group)
+                    string targetLabel=TryTarget(data,group,out var target)
                         ?data.galaxy.stars[target].name:"planet owner";
                     GUILayout.Label("GS · Editing: "+(star?.displayName??"—")+" · Destination: "+targetLabel+" · In flight: "+(editor.selection.viewDysonSphere?.rocketCount??0));
                     GUILayout.BeginHorizontal();

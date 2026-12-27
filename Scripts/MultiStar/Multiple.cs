@@ -100,21 +100,41 @@ namespace GalacticScale.MultiStar
         
         internal int DysonTenths=10;
         internal readonly System.Collections.Concurrent.ConcurrentDictionary<long,int> EjectorRoutes=new System.Collections.Concurrent.ConcurrentDictionary<long,int>();
+        readonly System.Collections.Concurrent.ConcurrentDictionary<int,int> RocketRoutes=new System.Collections.Concurrent.ConcurrentDictionary<int,int>();
+        internal bool TryRocketTarget(Group group,out int id){
+            id=-1;
+            return group!=null&&RocketRoutes.TryGetValue(group.Ids[0],out id)&&group.Slot(id)>=0;
+        }
+        internal bool SetRocketTarget(Group group,int id){
+            if(group==null||group.Slot(id)<0||Find(group.Ids[0])!=group)return false;
+            RocketRoutes[group.Ids[0]]=id;
+            return true;
+        }
         internal static Systems Read(GSSettings settings)=>settings!=null&&Saved.TryGetValue(settings,out var s)?s:null;
         internal static Systems Read(GalaxyData galaxy)=>galaxy!=null&&Active.TryGetValue(galaxy,out var s)?s:null;
         void Save(){Saved.Remove(GSSettings.Instance);Saved.Add(GSSettings.Instance,this);}
-        // Version, efficiency in tenths, per-ejector routing, then one record per hierarchy.
-        internal string Encode()=>"1,"+DysonTenths+","+string.Join("~",EjectorRoutes.Select(x=>x.Key+":"+x.Value))+"|"+string.Join("|",Groups.Select(g=>g.Encode()));
+        // Version, efficiency, ejector routing, rocket routing, then one record per hierarchy.
+        internal string Encode()=>"2,"+DysonTenths+","+string.Join("~",EjectorRoutes.OrderBy(x=>x.Key).Select(x=>x.Key+":"+x.Value))+
+            ","+string.Join("~",RocketRoutes.OrderBy(x=>x.Key).Select(x=>x.Key+":"+x.Value))+"|"+string.Join("|",Groups.Select(g=>g.Encode()));
         void Add(Group group){Groups.Add(group);foreach(int i in group.Ids)membership.Add(i,group);}
         internal static void Decode(string text){
             var parts=text.Split('|');var power=parts[0].Split(',');
-            if(power.Length!=3||power[0]!="1")return;
+            bool old=power.Length==3&&power[0]=="1";
+            bool current=power.Length==4&&power[0]=="2";
+            if(!old&&!current)return;
             var model=new Systems();
             if(int.TryParse(power[1],out int mult))model.DysonTenths=Math.Max(1,Math.Min(100,mult));
             foreach(var entry in power[2].Split('~')){var pair=entry.Split(':');if(pair.Length==2&&long.TryParse(pair[0],out long k)&&int.TryParse(pair[1],out int v))model.EjectorRoutes[k]=v;}
             foreach(string record in parts.Skip(1)){
                 var group=Group.Parse(record,GSSettings.Stars.Count);
                 if(group!=null&&!group.Ids.Any(i=>model.Find(i)!=null))model.Add(group);
+            }
+            if(current)foreach(var entry in power[3].Split('~')){
+                var pair=entry.Split(':');
+                if(pair.Length==2&&int.TryParse(pair[0],out int key)&&int.TryParse(pair[1],out int target)){
+                    var group=model.Find(key);
+                    if(group!=null&&group.Ids[0]==key)model.SetRocketTarget(group,target);
+                }
             }
             model.placed=true;model.Save();
         }
