@@ -35,6 +35,8 @@ namespace GalacticScale
 
         public string Name;
 
+        [SerializeField] public float CompanionLightShare = 0f;
+
         [SerializeField] public float orbitScaler = 1;
 
         public GSPlanets Planets = new();

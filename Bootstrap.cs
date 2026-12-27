@@ -33,6 +33,10 @@ namespace GalacticScale
             ApplyHarmonyPatches();
         }
 
+        private void Start() => StellarLighting.Sky.Start();
+        private void Update() => StellarLighting.Sky.Refresh();
+        private void OnDestroy() => StellarLighting.Sky.Stop();
+
         private void InitializeLogger()
         {
             AppDomain.CurrentDomain.UnhandledException += (o, e) => GS2.LogError(o,e);

@@ -40,6 +40,9 @@ namespace GalacticScale.Generators
             var offset = (star.RadiusLY * 2 + binary.RadiusLY * 2) * preferences.GetFloat("binaryDistanceMulti", 1f) * random.NextFloat(1.1f, 1.3f);
             star.genData.Add("binaryOffset", offset);
             binary.position = new VectorLF3(offset, 0, 0);
+            // Preserve the original ratio before merging luminosities for gameplay.
+            var combined = star.luminosity + binary.luminosity;
+            if (combined > 0) star.CompanionLightShare = binary.luminosity / combined;
             star.luminosity += binary.luminosity;
             GS2.Warn("Zeroing Binary Luminosity.");
             binary.luminosity = 0;

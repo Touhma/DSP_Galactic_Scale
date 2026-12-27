@@ -220,6 +220,9 @@ namespace GalacticScale.Generators
             preferences.Set("birthPlanetSiTi", false);
             preferences.Set("noRaresStartingSystem", false);
             preferences.Set("birthTidalLock", false);
+            preferences.Set("companionLighting", false);
+            preferences.Set("visualEclipses", false);
+            preferences.Set("solarEclipses", false);
             preferences.Set("birthRareDisable", true);
             preferences.Set("limitPlanetSize20", false);
             preferences.Set("limitPlanetSize50", false);
@@ -348,6 +351,9 @@ namespace GalacticScale.Generators
             UI.Add("orbitSpacing", sOptions.Add(GSUI.Slider("Orbit Spacing".Translate(), 0.01f, 0.05f, 5, 0.01f, "orbitSpacing", null, "Minimum gap between planet orbits".Translate())));
             UI.Add("maxOrbitEccentricity", sOptions.Add(GSUI.Slider("Maximum Orbit Eccentricity".Translate(), 0f, 0f, 0.8f, 0.01f, "maxOrbitEccentricity", null, "Max eccentricity for planet and moon orbits".Translate())));
             UI.Add("planetNames", sOptions.Add(GSUI.Selector("Planet Naming Scheme".Translate(), new List<string> { "Default", "Alpha", "Random" }, "Default", "planetNames", null, "How to determine planet names".Translate())));
+            UI.Add("companionLighting", sOptions.Add(GSUI.Checkbox("Binary star lighting".Translate(), false, "companionLighting", null, "Use the second sun for local daylight and panel incidence in newly generated GS2 binaries.".Translate())));
+            UI.Add("visualEclipses", sOptions.Add(GSUI.Checkbox("Visual eclipses".Translate(), false, "visualEclipses", null, "Dim local light during partial and total eclipses.".Translate())));
+            UI.Add("solarEclipses", sOptions.Add(GSUI.Checkbox("Eclipses affect solar panels".Translate(), false, "solarEclipses", null, "Reduce production by the obscured fraction of each sun.".Translate())));
             UI.Add("tidalLockInnerPlanets", sOptions.Add(GSUI.Checkbox("Tidal Lock Inner Planets".Translate(), false, "tidalLockInnerPlanets", null, "Force planets below the orbit threshold to be tidally locked".Translate())));
             UI.Add("innerPlanetDistance", sOptions.Add(GSUI.Slider("Inner Planet Distance (AU)".Translate(), 0, 1, 100, 0.1f, "innerPlanetDistance", InnerPlanetDistanceCallback, "Distance forced tidal locking stops acting".Translate())));
             UI.Add("allowResonances", sOptions.Add(GSUI.Checkbox("Allow Orbital Harmonics".Translate(), true, "allowResonances", null, "Allow Orbital Resonance 1:2 and 1:4".Translate())));
