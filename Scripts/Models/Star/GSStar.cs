@@ -23,6 +23,7 @@ namespace GalacticScale
         private float _resourceCoef = -1f;
         private float _temperature = -1;
         [NonSerialized] public int assignedIndex = 0;
+        [SerializeField] public string StellarVariant = null;
         [SerializeField] public string BinaryCompanion = null;
 
         [NonSerialized] public int counter = 0;
@@ -34,6 +35,8 @@ namespace GalacticScale
         [SerializeField] public float MaxOrbit = 100f;
 
         public string Name;
+
+        [SerializeField] public float CompanionLightShare = 0f;
 
         [SerializeField] public float orbitScaler = 1;
 

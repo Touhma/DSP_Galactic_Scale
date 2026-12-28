@@ -16,6 +16,8 @@ namespace GalacticScale
         protected override fsResult DoSerialize(GSSettings model, Dictionary<string, fsData> serialized)
         {
             //GS2.Log("Start" + GS2.GetCaller());
+            var systems = MultiStar.Systems.Read(model);
+            if (systems != null) serialized["GS.MultiStar"] = new fsData(systems.Encode());
             SerializeMember(serialized, null, "Seed", GSSettings.Seed);
             SerializeMember(serialized, null, "GalaxyParams", GSSettings.GalaxyParams);
             SerializeMember(serialized, null, "Stars", GSSettings.Stars);
@@ -57,6 +59,8 @@ namespace GalacticScale
                 if (result.Succeeded && !string.IsNullOrEmpty(birthPlanetName)) GSSettings.BirthPlanetName = birthPlanetName;
             }
 
+            if (result.Succeeded && data.TryGetValue("GS.MultiStar", out var systems) && systems != null && systems.IsString)
+                MultiStar.Systems.Decode(systems.AsString);
             return result;
         }
     }

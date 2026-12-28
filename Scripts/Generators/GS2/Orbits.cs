@@ -27,7 +27,7 @@ namespace GalacticScale.Generators
             var i = 1;
             foreach (var planet in star.Planets)
             {
-                planet.Name = $"{star.Name} {RomanNumbers.alpha[i]}";
+                planet.Name = $"{star.genData.Get("multiPlanetPrefix", star.Name)} {RomanNumbers.alpha[i]}";
                 var j = 1;
                 foreach (var moon in planet.Moons)
                 {
@@ -61,7 +61,7 @@ namespace GalacticScale.Generators
             var i = 1;
             foreach (var planet in star.Planets)
             {
-                planet.Name = $"{star.Name} - {RomanNumbers.roman[i]}";
+                planet.Name = $"{star.genData.Get("multiPlanetPrefix", star.Name)} - {RomanNumbers.roman[i]}";
                 // var j = 1;
                 if (planet.MoonCount > 0) nameMoonsRoman(planet);
                 // foreach (var moon in planet.Moons)
