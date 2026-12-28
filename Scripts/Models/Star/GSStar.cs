@@ -23,6 +23,7 @@ namespace GalacticScale
         private float _resourceCoef = -1f;
         private float _temperature = -1;
         [NonSerialized] public int assignedIndex = 0;
+        [SerializeField] public string StellarVariant = null;
         [SerializeField] public string BinaryCompanion = null;
 
         [NonSerialized] public int counter = 0;

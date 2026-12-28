@@ -21,7 +21,7 @@ namespace GalacticScale.MultiStar
                 typeof(LocalityPatch), typeof(EmptyStarHost), typeof(SystemView), typeof(StarClick),
                 typeof(PlanetMapOrbit), typeof(StellarMapOrbits), typeof(HideStellarPaths),
                 typeof(FreeStellarPaths), typeof(GroupLabels), typeof(PlanetPathCleanup),
-                typeof(PlanetPathFree), typeof(StarDetails)})
+                typeof(PlanetPathFree), typeof(StarDetails), typeof(SunSize)})
             {
                 try { harmony.CreateClassProcessor(type).Patch(); }
                 catch (Exception e) { MultiLog.Warn(type.Name + " unavailable: " + e.Message); }

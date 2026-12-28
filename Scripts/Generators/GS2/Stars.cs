@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using static GalacticScale.GS2;
@@ -9,6 +9,15 @@ namespace GalacticScale.Generators
     public partial class GS2Generator2 : iConfigurableGenerator
     {
         private const double OTypeShareOfBlueGiants = 0.3;
+
+        // Orbis Recipe.PrepareStars at its original 50% solar realism.
+        // Apply the original caps BEFORE the native user multiplier.
+        internal static float OrbisBaseRadius(EStarType type, float radius)
+        {
+            if (type == EStarType.MainSeqStar) return Min(22f, radius * 6.25f);
+            if (type == EStarType.GiantStar) return Min(38f, radius * 2f);
+            return radius;
+        }
 
         private static ESpectrType RollBlueGiantSpectr(int starSeed)
         {
@@ -33,7 +42,7 @@ namespace GalacticScale.Generators
             binary.genData.Add("binary", true);
             star.genData.Add("hasBinary", true);
             star.BinaryCompanion = binary.Name;
-            var binaryRadius = StarDefaults.Radius(binary) * preferences.GetFloat("starSizeMulti", 2f);
+            var binaryRadius = OrbisBaseRadius(binary.Type, StarDefaults.Radius(binary)) * preferences.GetFloat("starSizeMulti", 2f);
 
             binary.radius = Clamp(star.radius * .6f, 0.01f, binaryRadius);
             binary.Decorative = true;
@@ -64,11 +73,11 @@ namespace GalacticScale.Generators
                     ? SystemNames.GetUniqueName(NameGenCompat.RandomStarName(starSeed, new StarData { type = type }), starSeed)
                     : SystemNames.GetName(starSeed);
                 var star = new GSStar(starSeed, starName, spectr, type, new GSPlanets());
-                if (star.Type != EStarType.BlackHole) star.radius *= preferences.GetFloat("starSizeMulti", 10f);
-                if (star.Type == EStarType.BlackHole && preferences.GetFloat("starSizeMulti", 10f) < 2.01f)
+                if (star.Type != EStarType.BlackHole) star.radius = OrbisBaseRadius(star.Type, star.radius) * preferences.GetFloat("starSizeMulti", 1f);
+                if (star.Type == EStarType.BlackHole && preferences.GetFloat("starSizeMulti", 1f) < 2.01f)
                     star.radius *= preferences.GetFloat("starSizeMulti", 2f);
                 // star.dysonRadius =
-                //     star.dysonRadius * Mathf.Clamp(preferences.GetFloat("starSizeMulti", 10f), 0.5f, 100f);
+                //     star.dysonRadius * Mathf.Clamp(preferences.GetFloat("starSizeMulti", 1f), 0.5f, 100f);
 
                 //Warn($"Habitable zone for {star.Name} {Utils.CalculateHabitableZone(star.luminosity)}");
                 star.Seed = random.Next();
@@ -97,6 +106,8 @@ namespace GalacticScale.Generators
                 // star.dysonRadius = (float)(star.physicsRadius * 1.5f / 40000.0);
                 // Warn($"Dyson Radius for {star.Name}:{star.dysonRadius}");
                 star.dysonRadius = Clamp(star.dysonRadius, 0.4f, 100f);
+                if (star.Type == EStarType.MainSeqStar || star.Type == EStarType.GiantStar)
+                    star.dysonRadius = Max(star.dysonRadius, star.RadiusAU * 2.25f);
             }
 
             var bsInt = preferences.GetInt("birthStar", 14);
@@ -354,12 +365,15 @@ namespace GalacticScale.Generators
             var lum = star.luminosity; //Mathf.Pow((Mathf.Pow(star.luminosity, 0.33f)/preferences.GetFloat("luminosityBoost")),3);
             var hzMax = star.genData.Get("maxHZ");
             var maxOrbitByLuminosity = lum * 4f;
-            var maxOrbitByRadius = Pow(star.radius / preferences.GetFloat("starSizeMulti"), 0.75f);
+            var maxOrbitByRadius = Pow(star.radius / Max(.5f, preferences.GetFloat("starSizeMulti", 1f)), 0.75f);
             var maxOrbitByHabitableZone = 2f * hzMax;
             var maxByPlanetCount = star.bodyCount * 0.3f;
             // float density = (2f*GetSystemDensityBiasForStar(star))/100f;
             // GS2.Warn($"Density:{density} MaxOrbit:{star.MaxOrbit}");
             var max = Clamp(Max(maxByPlanetCount, minMaxOrbit, maxOrbitByLuminosity, maxOrbitByRadius, maxOrbitByHabitableZone), star.genData.Get("minOrbit") * 2f, star.MaxOrbit);
+            // Native automatic orbits should remain local for ordinary stars.
+            // Explicit overrides and large physical stars retain their clearance.
+            max = Min(max, Max(10f, star.genData.Get("minOrbit") * 2f));
             if (preferences.GetBool($"{sl}orbitOverride"))
             {
                 var fp = preferences.GetFloatFloat($"{sl}orbits", new FloatPair(0.02f, 20f));

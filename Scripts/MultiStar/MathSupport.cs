@@ -34,10 +34,8 @@ namespace GalacticScale.MultiStar
             if(left<2)return left;
             if(forced>0)return Math.Min(left,forced);
             if(r.Next(100)>=chance)return 1;
-            int roll=r.Next(100);
-            int size=roll<62?2:roll<85?3:roll<94?4:roll<98?5:6;
-            if(chance==100&&left==size+1&&size<6)size++;
-            return Math.Min(left,size);
+            // Uniform size for every ordinary multiple system (2–6).
+            return r.Next(2,Math.Min(6,left)+1);
         }
     }
     internal static class Dynamics

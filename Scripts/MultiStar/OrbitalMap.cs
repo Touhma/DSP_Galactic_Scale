@@ -32,12 +32,23 @@ namespace GalacticScale.MultiStar
             var border=new GameObject("Orbit path");border.layer=layer;border.transform.SetParent(root.transform,false);
             line=border.AddComponent<LineRenderer>();line.useWorldSpace=true;line.loop=false;line.positionCount=Count;
             line.sharedMaterial=material;line.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;line.receiveShadows=false;
+            if(stellar){
             gradient.SetKeys(new[]{new GradientColorKey(color,0),new GradientColorKey(color,1)},new[]{
                 new GradientAlphaKey(.90f*color.a,0),new GradientAlphaKey(.42f*color.a,.025f),new GradientAlphaKey(.10f*color.a,.09f),
                 new GradientAlphaKey(.08f*color.a,.43f),new GradientAlphaKey(.22f*color.a,.72f),
                 new GradientAlphaKey(.65f*color.a,.91f),new GradientAlphaKey(.90f*color.a,1)});
             line.colorGradient=gradient;
             line.widthCurve=new AnimationCurve(new Keyframe(0,1),new Keyframe(.035f,.40f),new Keyframe(.1f,.30f),new Keyframe(.5f,.28f),new Keyframe(.79f,.50f),new Keyframe(1,1));
+            }else{
+                // The path starts at the planet and follows actual motion.
+                // The bright trail lies behind it; the forward arc quickly fades.
+                gradient.SetKeys(new[]{new GradientColorKey(color,0),new GradientColorKey(color,1)},new[]{
+                    new GradientAlphaKey(.055f*color.a,0),new GradientAlphaKey(.055f*color.a,.0045f),new GradientAlphaKey(.055f*color.a,.016f),
+                    new GradientAlphaKey(.10f*color.a,.45f),new GradientAlphaKey(.30f*color.a,.70f),
+                    new GradientAlphaKey(.68f*color.a,.90f),new GradientAlphaKey(.98f*color.a,1)});
+                line.colorGradient=gradient;
+                line.widthCurve=new AnimationCurve(new Keyframe(0,.20f),new Keyframe(.0045f,.20f),new Keyframe(.016f,.20f),new Keyframe(.45f,.24f),new Keyframe(.70f,.45f),new Keyframe(.90f,.8f),new Keyframe(1,1.35f));
+            }
             var fill=new GameObject("Orbit falloff");fill.layer=layer;fill.transform.SetParent(root.transform,false);
             disk=new Mesh{name="MultiStar orbital falloff"};disk.MarkDynamic();
             var mesh=fill.AddComponent<MeshFilter>();mesh.sharedMesh=disk;
@@ -146,7 +157,7 @@ namespace GalacticScale.MultiStar
             if(p.star.planets!=null)foreach(var other in p.star.planets){
                 if(other==null||other==p||other.orbitAroundPlanet!=p.orbitAroundPlanet)continue;
                 float gap=Mathf.Abs(other.orbitRadius-p.orbitRadius)*10f;
-                if(gap>0.0001f)thickness=Mathf.Min(thickness,gap*.42f);
+                if(gap>0.0001f)thickness=Mathf.Min(thickness,gap*.80f);
             }
             path.Trail.Draw(body.transform.position,axis,ecc,peri,rotation,actual,p.orbitalPeriod<0,Mathf.Min(width,Mathf.Max(.003f,axis*.025f)),Mathf.Clamp01(thickness/(axis*.1333333f)));
             var disk=line.transform.Find("orbit-disk");
@@ -155,6 +166,7 @@ namespace GalacticScale.MultiStar
             path.DiskWasActive=path.Disk!=null&&path.Disk.activeSelf;
             if(path.Disk!=null)path.Disk.SetActive(false);
             path.NativeWasEnabled=line.enabled;line.enabled=false;path.Hidden=true;
+
         }
     }
     [HarmonyPatch(typeof(UIStarmapPlanet),"_OnClose")]

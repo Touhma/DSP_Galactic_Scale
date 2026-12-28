@@ -12,11 +12,12 @@ namespace GalacticScale.MultiStar
     internal sealed class Group
     {
         internal readonly int[] Ids;
-        internal readonly Architecture Motion;
+        internal Architecture Motion;
         internal VectorLF3 Centre;
         internal double Time;
         internal PlanetData[] Visible;
-        readonly Point[] now,next;
+        Point[] now,next;
+        bool prepared;
         
         internal Group(int[] ids,Architecture motion){
             Ids=ids;Motion=motion;now=new Point[motion.Nodes.Length];next=new Point[now.Length];
@@ -28,7 +29,73 @@ namespace GalacticScale.MultiStar
         {
             var stars = Ids.Select(i => GSSettings.Stars[i]).ToArray();
             Motion.Fit(stars.Select(s=>Math.Max(.01,s.mass)).ToArray(), stars.Select(Radius).ToArray(),
-                (slot, floor) => Math.Max(floor, stars[slot].SystemRadius) + .08, frozen);
+                (slot, floor) => Math.Max(floor, stars[slot].OutermostOrbitRadius) + .08, frozen);
+        }
+        // Select an architecture before creating planets, then fit that exact
+        // architecture to the occupied domains. Do not rank different topologies
+        // by their final radius (a single ring would almost always win).
+        internal void Compact(int seed)
+        {
+            if (prepared) return;
+            prepared = true;
+            var stars = Ids.Select(i => GSSettings.Stars[i]).ToArray();
+            // Preserve the established binary behavior; the new fit targets groups
+            // of three or more stars with the original Orbis domain allocation.
+            if (Ids.Length == 2 && Motion.Domain[0] == Motion.Root) { Fit(); return; }
+            Motion.Fit(stars.Select(star => Math.Max(.01, star.mass)).ToArray(), stars.Select(Radius).ToArray(),
+                (slot, floor) => {
+                    PackPlanets(stars[slot], floor);
+                    return Math.Max(floor, stars[slot].OutermostOrbitRadius) + .08;
+                });
+        }
+        private static void PackPlanets(GSStar star, double domainFloor)
+        {
+            var planets = star.Planets.Where(p => p != null && !(p.Theme ?? "").StartsWith("Comet", StringComparison.OrdinalIgnoreCase)).OrderBy(p => p.OrbitRadius).ToArray();
+            double floor = Math.Max(domainFloor, Radius(star) * 1.17 + .045);
+            double edge = floor;
+            // Reduce eccentricity only as much as required by the available
+            // space. Large moon systems may exceed the target safely.
+            double Pack(double fraction, bool apply)
+            {
+                double far = floor;
+                foreach (var p in planets)
+                {
+                    double e = Math.Max(0, Math.Min(.35, p.OrbitEccentricity)) * fraction;
+                    double extent = p.SystemRadius;
+                    double axis = (far + extent + .045 + .06 * fraction) / (1 - e);
+                    // Preserve some of the original radial spacing while the
+                    // compact budget permits it.
+                    axis += fraction * Math.Max(0, Math.Min(.5, p.OrbitRadius - axis));
+                    if (apply)
+                    {
+                        p.OrbitRadius = (float)axis;
+                        p.OrbitEccentricity = (float)e;
+                        p.OrbitalPeriod = (float)Dynamics.Period(axis, Math.Max(.01, star.mass));
+                    }
+                    far = axis * (1 + e) + extent;
+                }
+                return far;
+            }
+            double lower = 0, upperFraction = 1;
+            double target = Math.Max(Math.Max(2.35, floor + 1.6), Pack(0, false));
+            for (int i = 0; i < 20; i++)
+            {
+                double mid = (lower + upperFraction) * .5;
+                if (Pack(mid, false) <= target) lower = mid; else upperFraction = mid;
+            }
+            edge = Pack(Pack(1, false) <= target ? 1 : lower, true);
+            foreach (var p in star.Planets.Where(p => p != null && (p.Theme ?? "").StartsWith("Comet", StringComparison.OrdinalIgnoreCase)))
+            {
+                double q = Math.Max(floor + p.SystemRadius + .045, p.OrbitRadius * (1 - p.OrbitEccentricity));
+                bool exterior = q > edge;
+                if (exterior) q = edge + p.SystemRadius + .045;
+                else q = Math.Max(floor + p.SystemRadius + .045, Math.Min(q, edge));
+                double upper = Math.Max(q + .2, Math.Max(floor + 2.6, edge + .4));
+                double e = Math.Min(Math.Max(0, p.OrbitEccentricity), (upper - q) / (upper + q));
+                double axis = q / (1 - e);
+                p.OrbitRadius = (float)axis; p.OrbitEccentricity = (float)e;
+                p.OrbitalPeriod = (float)Dynamics.Period(axis, Math.Max(.01, star.mass));
+            }
         }
         VectorLF3 Pos(Point p)=>Centre+new VectorLF3(p.X/60,p.Y/60,p.Z/60);
         internal VectorLF3 NodeU(int node)=>Pos(now[node])*2400000.0;
@@ -146,50 +213,73 @@ namespace GalacticScale.MultiStar
         internal Group Find(GSStar star)=>Find(GSSettings.Stars.IndexOf(star));
         internal string Description(int index){var group=Find(index);return group==null?"":group.Ids.Length+" stars · "+(group.Motion.Exotic>0&&!group.Motion.Circular?group.Motion.ExoticName:group.Motion.Topology(group.Motion.Root));}
         static void NameGroup(Group group,HashSet<string> used){
-            var stars=GSSettings.Stars;var hyper=group.Ids.Select(i=>stars[i]).FirstOrDefault(s=>s.Type==EStarType.GiantStar&&s.radius>=48);var root=hyper?.Name??stars[group.Ids[0]].Name;
+            var stars=GSSettings.Stars;var root=stars[group.Ids[0]].Name;
             int k=2;string prefix=root;
             while(group.Ids.Select((_,i)=>prefix+" "+(char)('A'+i)).Any(used.Contains))prefix=root+" "+k++;
             for(int i=0;i<group.Ids.Length;i++){
                 var s=stars[group.Ids[i]];s.Name=prefix+" "+(char)('A'+i);used.Add(s.Name);
+                int domain=group.Motion.Domain[i];
+                if(domain>=0&&domain!=i){
+                    string suffix=domain==group.Motion.Root?"": " "+string.Concat(Enumerable.Range(0,group.Ids.Length).Where(k=>(group.Motion.Nodes[domain].Mask&(1<<k))!=0).Select(k=>(char)('A'+k)));
+                    s.genData.Set("multiPlanetPrefix",prefix+suffix);
+                }
             }
         }
         internal static void Generate(GSGenPreferences prefs, ref GSStar birth, string selected)
         {
             int chance=Math.Max(0,Math.Min(100,prefs.GetInt("multipleRate",0)));
-            int size=Math.Max(0,Math.Min(5,prefs.GetInt("multipleSize",0))); if(size>0)size++;
-            int multiplier=Math.Max(1,Math.Min(100,prefs.GetInt("multipleDyson",10)));
-            if(chance==0 && multiplier==10)return;
+            int startingSize=Math.Max(0,Math.Min(6,prefs.GetInt("startingSystemSize",0)));
+            const int multiplier=10; // No extra Dyson boost in newly generated galaxies.
+            if(chance==0 && multiplier==10 && startingSize==0)return;
             var stars=GSSettings.Stars;
             var model=new Systems{DysonTenths=multiplier};
             var random=new System.Random(Cosmos.Mix(GSSettings.Seed,836));
             var used=new HashSet<string>(stars.Select(s=>s.Name));
             // Static GS binaries already have a luminosity budget and a relative offset.
             // Keep them and decorative cores out of the moving hierarchy.
-            var eligible=Enumerable.Range(0,stars.Count).Where(i=>!stars[i].Decorative &&
+            var eligible=Enumerable.Range(0,stars.Count).Where(i=>!stars[i].Decorative && !stars[i].genData.Get("josefCentralBlackHole",false) &&
                 string.IsNullOrEmpty(stars[i].BinaryCompanion)).OrderBy(i=>random.Next()).ToList();
-            // Give the native starting star a full group before the short final batch.
+            // Forced natal sizes are independent of the global multiple rate.
+            // Do not absorb a native decorative binary into a moving group.
+            if(startingSize>0 && !eligible.Contains(stars.IndexOf(birth)) && string.IsNullOrEmpty(selected)){
+                var original=birth;
+                var replacement=eligible.Select(i=>stars[i]).FirstOrDefault(s=>s.Type==original.Type&&s.Spectr==original.Spectr)
+                    ??eligible.Select(i=>stars[i]).FirstOrDefault();
+                if(replacement!=null)birth=replacement;
+            }
             int home=stars.IndexOf(birth);
             if(eligible.Remove(home))eligible.Insert(0,home);
             for(int i=0;i<eligible.Count-1;)
             {
-                if(random.Next(100)>=chance){i++;continue;}
-                int n=Hierarchy.Count(random,eligible.Count-i,100,size);
+                bool natal=eligible[i]==home;
+                int n=Hierarchy.Count(random,eligible.Count-i,chance,natal?startingSize:0);
                 if(n<2){i++;continue;}
                 var ids=eligible.GetRange(i,n).ToArray();
                 i+=n;
-                var nodes=Architecture.Plan(n,random).Nodes;
-                foreach(var node in nodes)node.Owner=-1;
-                // Keep native planets around each component. The binary option instead
-                // generates one circumbinary belt around the pair's centre of mass.
+                var array = ids.Select(id => stars[id]).ToArray();
                 bool shared=n==2 && prefs.GetBool("sharedBinaryBelt",false);
-                if(shared)nodes[nodes.Length-1].Owner=0;
-                else for(int j=0;j<n;j++)nodes[j].Owner=j;
-                var group=new Group(ids,new Architecture(n,nodes));
-                if(shared)
+                Architecture motion;
+                if (n == 2)
                 {
-                    stars[ids[1]].Decorative=true;
-                    group.Fit();
-                    stars[ids[0]].genData.Set("multiFloor",(float)group.Floor(0));
+                    var nodes=Architecture.Plan(n,random).Nodes;
+                    foreach(var node in nodes)node.Owner=-1;
+                    if(shared)nodes[nodes.Length-1].Owner=0;
+                    else for(int j=0;j<n;j++)nodes[j].Owner=j;
+                    motion = new Architecture(n,nodes);
+                }
+                else
+                {
+                    motion = Architecture.VariedCompact(n, random, array.Select(s => Math.Max(.01, s.mass)).ToArray(),
+                        array.Select(Group.Radius).ToArray());
+                }
+                var group=new Group(ids,motion);
+                group.Fit();
+                for(int j=0;j<n;j++)
+                {
+                    var star = stars[ids[j]];
+                    star.Decorative = motion.Domain[j] < 0;
+                    if (star.Decorative) star.Planets.Clear();
+                    else if (motion.Domain[j] != j) star.genData.Set("multiFloor", (float)group.Floor(j));
                 }
                 model.Add(group);
                 NameGroup(group,used);
@@ -217,7 +307,7 @@ namespace GalacticScale.MultiStar
             {
                 var s=stars[i];
                 s.assignedIndex=i;
-                if(Find(i)!=null || (s.Decorative && s.Name!="Sagittarius A*"))continue;
+                if(Find(i)!=null || (s.Decorative && !s.genData.Get("josefCentralBlackHole", false)))continue;
                 double radius=Math.Max(Group.Radius(s),s.SystemRadius)/60;
                 if(!string.IsNullOrEmpty(s.BinaryCompanion))
                     radius=Math.Max(radius,s.genData.Get("binaryOffset",0f)+.05);
@@ -225,7 +315,7 @@ namespace GalacticScale.MultiStar
             }
             foreach(var group in Groups)
             {
-                group.Fit();
+                group.Compact(GS2.Random.Mix(GSSettings.Seed, group.Ids[0], 99173));
                 var centre=stars[group.Ids[0]].position;
                 var radius=(group.Motion.Extent+2.25)/60;
                 // Search locally before expanding the cluster. A single remote comet

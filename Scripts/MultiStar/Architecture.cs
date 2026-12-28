@@ -267,6 +267,110 @@ namespace GalacticScale.MultiStar
             }
             return best;
         }
+        // Bound each stellar body's distance from the system centre through
+        // the complete nesting chain. This excludes the outer planetary belt.
+        internal double StellarDiameterBound()
+        {
+            if (Common) return 2 * Nodes[Root].Axis * 2.5;
+            double Walk(int i, double offset)
+            {
+                var node = Nodes[i];
+                if (node.Leaf) return offset;
+                double max = 0;
+                foreach (var child in node.ChildNodes)
+                {
+                    double distance = Circular ? Nodes[child].Track : node.Axis * (node.Mass - Nodes[child].Mass) / Math.Max(.01, node.Mass);
+                    max = Math.Max(max, Walk(child, offset + distance));
+                }
+                return max;
+            }
+            return 2 * Walk(Root, 0);
+        }
+        // A category is chosen before testing any spatial fit. Fitting may
+        // choose a smaller member of that family, never a different planet layout.
+        internal static int RollPlanetLayout(Random r)
+        {
+            int roll = r.Next(100);
+            return roll < 30 ? 0 : roll < 60 ? 1 : roll < 85 ? 2 : 3;
+        }
+        internal static Architecture AssignPlanetDomains(Architecture tree, int layout, Random r)
+        {
+            int n=tree.Count, root=tree.Root;
+            var inner=Enumerable.Range(n,root-n).ToArray();
+            var chosen=new List<int>();
+            if(layout==0){
+                chosen.Add(0);
+                chosen.AddRange(Enumerable.Range(1,n-1).OrderBy(_=>r.Next()).Take(r.Next(1,n)));
+            }else if(layout==3){chosen.Add(root);}
+            else if(layout==1 && n>=4){
+                var pairs=(from a in inner from b in inner where a<b && (tree.Nodes[a].Mask&tree.Nodes[b].Mask)==0 && ((tree.Nodes[a].Mask|tree.Nodes[b].Mask)&1)!=0 select new[]{a,b}).ToArray();
+                if(pairs.Length==0)return null;
+                chosen.AddRange(pairs[r.Next(pairs.Length)]);
+            }else{
+                // Triples cannot contain two disjoint multi-star branches;
+                // a pair with an independent third star is their equivalent.
+                if(inner.Length==0){
+                    if(layout==1)return null;
+                    chosen.Add(0);chosen.Add(root);
+                }else{
+                    int shared=inner[r.Next(inner.Length)];
+                    chosen.Add(shared);
+                    var outside=Enumerable.Range(0,n).Where(k=>(tree.Nodes[shared].Mask&(1<<k))==0).ToArray();
+                    if(outside.Contains(0))chosen.Add(0);
+                    else chosen.Add(outside[r.Next(outside.Length)]);
+                    foreach(int k in outside)if(!chosen.Contains(k)&&r.Next(100)<40)chosen.Add(k);
+                }
+            }
+            foreach(var node in tree.Nodes)node.Owner=-1;
+            int used=0;
+            // Owners of narrow domains first: an overlapping outer belt (if
+            // present) uses another member, not the existing planet owner.
+            foreach(int i in chosen.OrderBy(i=>i)){
+                int available=tree.Nodes[i].Mask&~used;
+                if(available==0)return null;
+                int slot=0;while((available&(1<<slot))==0)slot++;
+                tree.Nodes[i].Owner=slot;used|=1<<slot;
+            }
+            if((used&1)==0)return null;
+            return new Architecture(n,tree.Nodes,tree.Speed,tree.MinimumPeriod,tree.Exotic);
+        }
+        internal static Architecture VariedCompact(int n, Random r, double[] mass, double[] radius)
+        {
+            int layout=RollPlanetLayout(r);
+            bool binaryTree=r.Next(100)<28;
+            bool anchored=!binaryTree&&r.Next(100)<42;
+            bool allowFlatRing=!binaryTree&&!anchored&&r.Next(100)<28;
+            Architecture best=null;
+            double smallest=double.MaxValue;
+            for(int attempt=0;attempt<128;attempt++){
+                // A disjoint subsystem choice needs actual internal branches.
+                // Try a binary partition late if a flat circular family cannot supply them.
+                // Prefer the initially selected family. Only after several
+                // tries, allow other *nonflat* families with the same domains.
+                bool useTree=attempt<28?binaryTree:attempt%5==0;
+                bool useAnchor=attempt<28?anchored:attempt%4==0;
+                var t=useTree?Plan(n,r):CircularPlan(n,r,0,useAnchor);
+                bool flat=t.Circular&&t.Nodes[t.Root].Children.Length==n&&t.Nodes[t.Root].Children.Select(c=>t.Nodes[c].Band).Distinct().Count()==1;
+                if(flat&&!allowFlatRing)continue;
+                t=AssignPlanetDomains(t,layout,r);
+                if(t==null)continue;
+                t.Fit(mass,radius,(slot,floor)=>Math.Max(2.35,floor+1.6)+.08);
+                double size=t.StellarDiameterBound();
+                // Allow a little extra space for independent belts.
+                if(size<=18.5)return t;
+                if(size<smallest){smallest=size;best=t;}
+            }
+            if(best!=null)return best;
+            // The chosen category is never traded for an all-exterior belt.
+            // This should be unreachable except pathological random streams.
+            for(int i=0;i<256;i++){
+                var t=AssignPlanetDomains(Plan(n,r),layout,r);
+                if(t==null)continue;
+                t.Fit(mass,radius,(slot,floor)=>Math.Max(2.35,floor+1.6)+.08);
+                return t;
+            }
+            throw new InvalidOperationException("Unable to build requested planetary layout");
+        }
         // Bottom-up fitting: an inner node's entire envelope (including planets)
         // is known before we choose the distance to the other branch. A parent
         // planet belt, if present, is moved outside both child subtrees.
@@ -393,7 +497,7 @@ namespace GalacticScale.MultiStar
             // Smooth only in radius. No angular phase, so the first and last
             // vertices of the closed fill have exactly the same colour.
             float t=Math.Max(0,Math.Min(1,(radius-.8666667f)/.1333333f));
-            return (stellar?.018f:.050f)*t*t*(3-2*t);
+            return (stellar?.018f:.065f)*t*t*(3-2*t);
         }
         internal static Point Offset(double axis,double e,double peri,double phase){
             double c=Math.Cos(peri),s=Math.Sin(peri),x=axis*(Math.Cos(phase)-e),z=axis*Math.Sqrt(Math.Max(.0001,1-e*e))*Math.Sin(phase);

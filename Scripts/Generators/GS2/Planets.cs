@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
@@ -62,10 +62,34 @@ namespace GalacticScale.Generators
             if (star.Planets.Count > 0) comet.OrbitRadius = star.Planets[star.Planets.Count - 1].OrbitRadius + 0.5f;
             else return;
             comet.Luminosity = 0f;
-            EllipticalOrbits.AssignGeneratedCometElements(star, comet,
-                preferences.GetFloat("maxOrbitEccentricity", 0f), preferences.GetFloat("orbitSpacing", 0.05f));
+            var profile = preferences.GetInt("cometProfile", 0);
+            var spacing = preferences.GetFloat("orbitSpacing", 0.05f);
+            if (profile >= 1 && profile <= 4)
+                CometOrbits.Assign(star, comet, profile, CalculateMinimumOrbit(star), spacing);
+            else
+                EllipticalOrbits.AssignGeneratedCometElements(star, comet,
+                    0f, spacing);
             comet.OrbitalPeriod = Utils.CalculateOrbitPeriod(comet.OrbitRadius);
             star.Planets.Add(comet);
+        }
+
+        private void RefreshCompactSolar(GSStar star)
+        {
+            var range = preferences.GetFloatFloat("solarRange", new FloatPair(1, 500));
+            float hz = Mathf.Max(.001f, ( (float)star.genData.Get("maxHZ", 1f) + (float)star.genData.Get("minHZ", 1f)) * .5f);
+            foreach (var root in star.Planets)
+            {
+                if ((root.Theme ?? "").StartsWith("Comet", StringComparison.OrdinalIgnoreCase)) continue;
+                float orbit = Mathf.Max(.001f, root.OrbitRadius);
+                float level;
+                switch (preferences.GetString("solarScheme", "InverseSquare"))
+                {
+                    case "None": level = star.luminosity; break;
+                    case "InverseSquare": level = hz * hz / (orbit * orbit); break;
+                    default: level = hz / Mathf.Max(.001f, Mathf.Lerp(orbit, hz, preferences.GetFloat("solarLerp", .5f))); break;
+                }
+                foreach (var body in root.Bodies) body.Luminosity = Mathf.Clamp(level, range.low / 100f, range.high / 100f);
+            }
         }
 
         private void GeneratePlanetsForStar(GSStar star)
@@ -261,7 +285,7 @@ namespace GalacticScale.Generators
             // GS2.Warn($"Now assigning parameters {(birthPlanet != null ? birthPlanet.Name : "null")}");
             FudgeNumbersForPlanets(star);
             EllipticalOrbits.AssignGeneratedElements(star,
-                preferences.GetFloat("maxOrbitEccentricity", 0f), preferences.GetFloat("orbitSpacing", 0.05f),
+                0f, preferences.GetFloat("orbitSpacing", 0.05f),
                 CalculateMinimumOrbit(star));
             // GS2.Warn("Done");
             AssignVeinSettings(star);

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using static GalacticScale.GS2;
@@ -42,7 +42,7 @@ namespace GalacticScale.Generators
         {
         preferences.Set(key, val);
         // Choosing a starting star type in the dropdown replaces any star that was picked by right-clicking.
-        if (key == "birthStar") forcedBirthStar = null;
+        if (key == "birthStar" || key == "startingSystemSize") forcedBirthStar = null;
         }
 
         public void Generate(int starCount, StarData forcedBirthStar = null)
@@ -82,7 +82,19 @@ namespace GalacticScale.Generators
             CalculateFrequencies();
             Log($"Frequencies Calculated: {highStopwatch.duration:F5}");
             highStopwatch.Begin();
-            GenerateStars(starCount);
+            var shape = preferences.GetInt("clusterShape", 0);
+            var customLayout = shape >= 1 && shape <= 5 && starCount > 1;
+            var reserveCore = customLayout && preferences.GetBool("centralBlackHole", false)
+                && starCount > _forcedStars.Count;
+            GenerateStars(reserveCore ? starCount - 1 : starCount);
+            if (reserveCore)
+            {
+                // GSStar treats a zero position as unassigned except at index zero.
+                var core = new GSStar(GSSettings.Seed, "Sagitario A*", ESpectrType.X,
+                    EStarType.BlackHole, new GSPlanets()) { Decorative = false, position = VectorLF3.zero };
+                core.genData.Set("josefCentralBlackHole", true);
+                GSSettings.Stars.Insert(0, core);
+            }
             Log($"Stars Generated: {highStopwatch.duration:F5}");
             MultiStar.Systems.Generate(preferences, ref birthStar, this.forcedBirthStar);
             // GenerateOrbits();
@@ -139,6 +151,16 @@ namespace GalacticScale.Generators
                 if (!star.Decorative && preferences.GetBool("cometsEnabled") && random.NextPick(preferences.GetFloat("cometChance", 0) / 100f) && star.bodyCount < 99)
                     // GS2.Warn($"{preferences.GetFloat("cometChance", 0) / 100f} {random.NextPick(preferences.GetFloat("cometChance", 0) / 100f)}");
                     CreateComet(star);
+            var multipleSystems = MultiStar.Systems.Read(GSSettings.Instance);
+            if (multipleSystems != null)
+                foreach (var group in multipleSystems.Groups)
+                {
+                    group.Compact(GS2.Random.Mix(GSSettings.Seed, group.Ids[0], 99173));
+                    foreach (var id in group.Ids) RefreshCompactSolar(GSSettings.Stars[id]);
+                }
+            if (customLayout)
+                ClusterLayout.Apply(GSSettings.Stars, GSSettings.Seed, shape,
+                    preferences.GetInt("clusterDiameter", 0), preferences.GetFloat("josefSystemDistance", 3f), reserveCore);
             Log($"Finished in : {highStopwatch.duration:F5}");
         }
 

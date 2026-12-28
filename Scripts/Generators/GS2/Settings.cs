@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Linq;
 using static GalacticScale.GS2;
 
@@ -50,6 +50,9 @@ namespace GalacticScale.Generators
                     UI[key].Set(importedPreferences[key]);
             }
 
+            // Old global size selections are deliberately not imported into the new natal-only control.
+            preferences.Set("maxOrbitEccentricity", 0f);
+            preferences.Set("multipleDyson", 10); // Legacy preference, neutral for new galaxies.
             // Earlier builds stored the displayed density (1.0–3.0) instead of the
             // New Game slider position (0–4). Preserve those settings on upgrade.
             if (importedPreferences.ContainsKey("darkFogMaxDensity") && !importedPreferences.ContainsKey("darkFogMaxDensityStep"))
@@ -195,15 +198,20 @@ namespace GalacticScale.Generators
             preferences.Set("rotationMulti", 1f);
             preferences.Set("innerPlanetDistance", 1f);
             preferences.Set("allowResonances", true);
+            preferences.Set("cometProfile", 0);
             preferences.Set("cometsEnabled", false);
             preferences.Set("cometChance", 0);
+            preferences.Set("clusterShape", 0);
+            preferences.Set("clusterDiameter", 0);
+            preferences.Set("centralBlackHole", false);
             preferences.Set("galaxyDensity", 5);
             preferences.Set("defaultStarCount", 64);
             preferences.Set("starSizeMulti", 1);
+            preferences.Set("josefSystemDistance", 3f);
             preferences.Set("binaryChance", 0);
             preferences.Set("birthPlanetSize", 200);
-            preferences.Set("multipleRate", 0);
-            preferences.Set("multipleSize", 0);
+            preferences.Set("multipleRate", 50);
+            preferences.Set("startingSystemSize", 0);
             preferences.Set("sharedBinaryBelt", false);
             preferences.Set("multipleDyson", 10);
             preferences.Set("birthDarkFogSystem", true);
@@ -322,6 +330,8 @@ namespace GalacticScale.Generators
 
         private void AddUIElements()
         {
+            Options.Add(GSUI.Group("Josef Settings".Translate(), CreateJosefOptions(), "Additional galaxy and multi-star settings".Translate()));
+            AddSpacer();
             Options.Add(GSUI.Group("Galaxy Settings".Translate(), CreateGalaxyOptions(), "Settings that control Galaxy formation".Translate()));
             AddSpacer();
             Options.Add(GSUI.Group("Birth System Settings".Translate(), CreateBirthOptions(), "Settings that affect your starting system".Translate()));
@@ -345,6 +355,37 @@ namespace GalacticScale.Generators
             // Warn(o);
         }
 
+        private GSOptions CreateJosefOptions()
+        {
+            var jOptions = new GSOptions();
+            var shapes = new List<string> { "Default".Translate(), "Disk".Translate(), "Spiral (2 arms)".Translate(),
+                "Spiral (4 arms)".Translate(), "Spiral (6 arms)".Translate(), "Sphere".Translate() };
+            var cometProfiles = new List<string> { "Default".Translate(), "Mixed".Translate(),
+                "Exterior".Translate(), "Inner crossing".Translate(), "Long period".Translate() };
+            UI.Add("clusterShape", jOptions.Add(GSUI.Combobox("Cluster shape".Translate(), shapes, 0,
+                "clusterShape", null, "Default keeps the original galaxy layout.".Translate())));
+            UI.Add("josefSystemDistance", jOptions.Add(GSUI.Slider("System separation (ly)".Translate(), 1f, 3f, 10f, .5f, "josefSystemDistance", null, "Custom layouts: approximate distance between systems.".Translate())));
+            UI.Add("clusterDiameter", jOptions.Add(GSUI.Slider("Target diameter (ly)".Translate(), 0, 0, 500,
+                "clusterDiameter", null, "0 = automatic. Minimum size for custom layouts.".Translate())));
+            UI.Add("centralBlackHole", jOptions.Add(GSUI.Checkbox("Central black hole".Translate(), false,
+                "centralBlackHole", null, "Reserve one star for a central black hole.".Translate())));
+            UI.Add("multipleRate", jOptions.Add(GSUI.Slider("Multiple star systems (%)".Translate(), 0, 50, 100,
+                "multipleRate", null, "Group stars into multiple systems.".Translate())));
+            UI.Add("startingSystemSize", jOptions.Add(GSUI.Combobox("Starting system stars".Translate(),
+                new List<string> { "Random".Translate(), "1", "2", "3", "4", "5", "6" }, 0, "startingSystemSize", null,
+                "Only the starting system. Other groups have 2–6 stars at random.".Translate())));
+            UI.Add("sharedBinaryBelt", jOptions.Add(GSUI.Checkbox("Planets around both suns".Translate(), false,
+                "sharedBinaryBelt", null, "For pairs: planets orbit the common centre.".Translate())));
+            UI.Add("companionLighting", jOptions.Add(GSUI.Checkbox("Multi-star lighting".Translate(), false, "companionLighting", null, "Companion stars illuminate planets and panels.".Translate())));
+            UI.Add("visualEclipses", jOptions.Add(GSUI.Checkbox("Visual eclipses".Translate(), false, "visualEclipses", null, "Dim the light during eclipses.".Translate())));
+            UI.Add("solarEclipses", jOptions.Add(GSUI.Checkbox("Eclipses affect solar panels".Translate(), false, "solarEclipses", null, "Eclipses reduce solar panel output.".Translate())));
+            UI.Add("cometsEnabled", jOptions.Add(GSUI.Checkbox("Enable Comets".Translate(), false, "cometsEnabled", null, "Star has a small planetoid with a random rare resource".Translate())));
+            UI.Add("cometChance", jOptions.Add(GSUI.Slider("Comet Chance".Translate(), 0, 0, 100, "cometChance", null, "% Chance of a star spawning a comet".Translate())));
+            UI.Add("cometProfile", jOptions.Add(GSUI.Combobox("Comet orbits".Translate(), cometProfiles, 0,
+                "cometProfile", null, "Crossing orbits may intersect planets.".Translate())));
+            return jOptions;
+        }
+
         private GSOptions CreateSystemOptions()
         {
             var sOptions = new GSOptions();
@@ -353,11 +394,7 @@ namespace GalacticScale.Generators
             UI.Add("solarLerp", sOptions.Add(GSUI.Slider("Linear Damping".Translate(), 0, 0, 1f, 0.1f, "solarLerp", null, "How close to 100% the inner and outer planets will be".Translate())));
             UI.Add("solarRange", sOptions.Add(GSUI.RangeSlider("Min/Max Solar".Translate(), 0, 10, 500, 5000, 1, "solarRange", null, null,null,"Min/Max Solar Output as Percent".Translate())));
             UI.Add("orbitSpacing", sOptions.Add(GSUI.Slider("Orbit Spacing".Translate(), 0.01f, 0.05f, 5, 0.01f, "orbitSpacing", null, "Minimum gap between planet orbits".Translate())));
-            UI.Add("maxOrbitEccentricity", sOptions.Add(GSUI.Slider("Maximum Orbit Eccentricity".Translate(), 0f, 0f, 0.8f, 0.01f, "maxOrbitEccentricity", null, "Max eccentricity for planet and moon orbits".Translate())));
             UI.Add("planetNames", sOptions.Add(GSUI.Selector("Planet Naming Scheme".Translate(), new List<string> { "Default", "Alpha", "Random" }, "Default", "planetNames", null, "How to determine planet names".Translate())));
-            UI.Add("companionLighting", sOptions.Add(GSUI.Checkbox("Multi-star lighting".Translate(), false, "companionLighting", null, "Use light and solar panel contributions from companion stars in newly generated GS2 systems.".Translate())));
-            UI.Add("visualEclipses", sOptions.Add(GSUI.Checkbox("Visual eclipses".Translate(), false, "visualEclipses", null, "Dim local light during partial and total eclipses.".Translate())));
-            UI.Add("solarEclipses", sOptions.Add(GSUI.Checkbox("Eclipses affect solar panels".Translate(), false, "solarEclipses", null, "Reduce production by the obscured fraction of each sun.".Translate())));
             UI.Add("tidalLockInnerPlanets", sOptions.Add(GSUI.Checkbox("Tidal Lock Inner Planets".Translate(), false, "tidalLockInnerPlanets", null, "Force planets below the orbit threshold to be tidally locked".Translate())));
             UI.Add("innerPlanetDistance", sOptions.Add(GSUI.Slider("Inner Planet Distance (AU)".Translate(), 0, 1, 100, 0.1f, "innerPlanetDistance", InnerPlanetDistanceCallback, "Distance forced tidal locking stops acting".Translate())));
             UI.Add("allowResonances", sOptions.Add(GSUI.Checkbox("Allow Orbital Harmonics".Translate(), true, "allowResonances", null, "Allow Orbital Resonance 1:2 and 1:4".Translate())));
@@ -374,8 +411,6 @@ namespace GalacticScale.Generators
             UI.Add("hugeGasGiants", sOptions.Add(GSUI.Checkbox("Huge Gas Giants".Translate(), true, "hugeGasGiants", null, "Allow gas giants larger than 800 radius".Translate())));
             UI.Add("chanceGas", sOptions.Add(GSUI.Slider("Chance Gas".Translate(), 0, 20, 99, "chanceGas", GasChanceCallback, "% Chance of a planet being a Gas Giant".Translate())));
             UI.Add("chanceMoon", sOptions.Add(GSUI.Slider("Chance Moon".Translate(), 0, 20, 99, "chanceMoon", MoonChanceCallback, "% Chance of a rocky planet being a moon".Translate())));
-            UI.Add("cometsEnabled", sOptions.Add(GSUI.Checkbox("Enable Comets".Translate(), false, "cometsEnabled", null, "Star has a small planetoid with a random rare resource".Translate())));
-            UI.Add("cometChance", sOptions.Add(GSUI.Slider("Comet Chance".Translate(), 0, 0, 100, "cometChance", null, "% Chance of a star spawning a comet".Translate())));
             UI.Add("hzOverride", sOptions.Add(GSUI.Checkbox("Override Habitable Zone".Translate(), false, "hzOverride", HzOverrideCallback, "Enable the slider below".Translate())));
             UI.Add("hz", sOptions.Add(GSUI.RangeSlider("Habitable Zone".Translate(), 0, preferences.GetFloatFloat("hz", new FloatPair(0, 1)).low, preferences.GetFloatFloat("hz", new FloatPair(0, 3)).high, 100, 0.01f, "hz", null, HzLowCallback, HzHighCallback, "Force habitable zone between these distances".Translate())));
             UI.Add("orbitOverride", sOptions.Add(GSUI.Checkbox("Override Orbits".Translate(), false, "orbitOverride", OrbitOverrideCallback, "Enable the slider below".Translate())));
@@ -475,15 +510,6 @@ namespace GalacticScale.Generators
         {
             var bOptions = new GSOptions();
             UI.Add("binaryDistanceMulti", bOptions.Add(GSUI.Slider("Binary Distance Multi".Translate(), 0.5f, 1f, 5f, 0.1f, "binaryDistanceMulti", null, "How close secondary stars should be to primaries".Translate())));
-            UI.Add("multipleRate", bOptions.Add(GSUI.Slider("Moving systems (%)".Translate(), 0, 0, 100,
-                "multipleRate", null, "Group single stars into moving systems. Existing static binaries remain separate.".Translate())));
-            UI.Add("multipleSize", bOptions.Add(GSUI.Combobox("Moving system size".Translate(),
-                new List<string> { "Random".Translate(), "2", "3", "4", "5", "6" }, 0, "multipleSize", null,
-                "Number of stars per group, limited by remaining eligible stars.".Translate())));
-            UI.Add("sharedBinaryBelt", bOptions.Add(GSUI.Checkbox("Circumbinary planets".Translate(), false,
-                "sharedBinaryBelt", null, "In moving pairs, generate one planetary system around the barycentre.".Translate())));
-            UI.Add("multipleDyson", bOptions.Add(GSUI.Slider("Dyson efficiency (tenths)".Translate(), 1, 10, 100,
-                "multipleDyson", null, "10 means 1x, 30 means 3x. Does not change visible brightness.".Translate())));
             UI.Add("binaryChance", bOptions.Add(GSUI.Slider("Binary Star Chance %".Translate(), 0, 0, 100, 1f, "binaryChance", null, "% Chance of a star having a binary companion".Translate())));
             bOptions.Add(GSUI.Header("Binary Companion Types".Translate(), "Choose which star types can be secondary stars".Translate()));
             for (var i = 0; i < 14; i++)
@@ -505,9 +531,9 @@ namespace GalacticScale.Generators
         {
             var gOptions = new GSOptions();
             AddSpacer(gOptions);
-            UI.Add("galaxyDensity", gOptions.Add(GSUI.Slider("Galaxy Spread".Translate(), 1, 5, 20, "galaxyDensity", null, "Lower = Stars are closer to each other. Default is 5".Translate())));
+            UI.Add("galaxyDensity", gOptions.Add(GSUI.Slider("Galaxy Spread".Translate(), 1, 5, 20, "galaxyDensity", null, "Default layout spacing. Lower means closer.".Translate())));
             UI.Add("defaultStarCount", gOptions.Add(GSUI.Slider("Default StarCount".Translate(), 1, 64, 1024, "defaultStarCount", DefaultStarCountCallback, "How many stars should the slider default to".Translate())));
-            UI.Add("starSizeMulti", gOptions.Add(GSUI.Slider("Star Size Multiplier".Translate(), 0.5f, 1f, 20, 0.5f, "starSizeMulti", null, "GS2 can safely support x5, use higher at your own risk.".Translate())));
+            UI.Add("starSizeMulti", gOptions.Add(GSUI.Slider("Star Size Multiplier".Translate(), 0.5f, 1f, 20, 0.5f, "starSizeMulti", null, "Multiplier over the Orbis base stellar radii. 1 uses the default enlarged normal stars; large values may affect orbital clearance.".Translate())));
             UI.Add("luminosityBoost", gOptions.Add(GSUI.Slider("Luminosity Multiplier".Translate(), 0, 0, 10, .25f, "luminosityBoost", LuminosityBoostCallback, "Increase the luminosity of all stars by this multiplier".Translate(), "Default".Translate())));
             UI.Add("vanillaStarNames", gOptions.Add(GSUI.Checkbox("Use Vanilla Star Names".Translate(), false, "vanillaStarNames", null, "Use DSP's Name Generator".Translate())));
             AddSpacer(gOptions);

@@ -20,6 +20,7 @@ namespace GalacticScale.StellarLighting
         private static bool changed;
         private static PlanetData planet;
         private static Vector3 direction;
+        private static int source = -1;
 
         internal static void Start()
         {
@@ -150,8 +151,11 @@ namespace GalacticScale.StellarLighting
             var f = Flux(primaryLight, a.magnitude);
             double total = Math.Max(0, h) * f;
             double blocked = total * loss;
-            if (planet != p) { planet = p; direction = primary; }
-            var daylight = new Daylight { Reference = f, Exposure = 1 };
+            if (planet != p) { planet = p; direction = primary; source = -1; }
+            // Keep the host's normal daylight. Relative intensity uses a
+            // reference floor so a distant companion cannot become a full sun
+            // just because the host is also distant or very faint.
+            var daylight = new Daylight { Reference = group == null ? f : Math.Max(.025, f), Exposure = 1 };
             for (int i = 0; i < (group?.Ids.Length ?? 1); i++)
             {
                 var companion = group == null ? other : p.galaxy.stars[group.Ids[i]];
@@ -164,12 +168,13 @@ namespace GalacticScale.StellarLighting
                 var otherLoss = eclipses ? Coverage(p, companion) : 0;
                 total += k * g;
                 blocked += k * g * otherLoss;
-                daylight.Add(companion.id, -1, secondary, k, g * (1 - otherLoss));
+                daylight.Add(companion.id, source, secondary, k, g * (1 - otherLoss));
             }
             var dim = total > 0 ? blocked / total : loss;
             var effective = h > 0 ? h * (1 - loss) : h;
             var target = daylight.Height(effective);
             bool useOther = target > effective + 1e-5;
+            source = useOther ? daylight.Source : -1;
             if (!useOther && (direction - primary).sqrMagnitude < 0.00001f) { planet = null; return dim; }
             direction = Daylight.Step(direction, up, useOther ? daylight.Bearing : primary,
                 useOther ? target : h, Time.unscaledDeltaTime);
